@@ -8,6 +8,56 @@ const menuButton = document.querySelector('#menu-button');
 let state = loadState();
 let session = null;
 
+const stage1ReviewUnits = [
+  { id: 'foundation', order: 1, title: '計算の土台を確認', shortTitle: '計算の土台を3問で確認', description: '分数・割合、正負の数、文字式、分配法則を横断して確認します。', skillIds: ['whole-four-operations', 'fraction-four-operations', 'percentage-basic', 'negative-power', 'like-terms', 'distributive'], kind: 'checkpoint' },
+  { id: 'equations', order: 2, title: '方程式をまとめて確認', shortTitle: '方程式を3問で確認', description: '一次方程式、不等式、連立方程式と文章化を確認します。', skillIds: ['linear-basic', 'linear-parentheses', 'linear-fraction', 'inequality-solve', 'simultaneous-basic', 'simultaneous-word'], kind: 'checkpoint' },
+  { id: 'entrance-calculation', order: 3, title: '入試計算をまとめて確認', shortTitle: '入試計算を3問で確認', description: '平方根、展開、因数分解、二次方程式を確認します。', skillIds: ['square-root-calc', 'expansion-formula', 'factor-formula', 'quadratic-basic', 'quadratic-formula', 'quadratic-word'], kind: 'checkpoint' },
+  { id: 'comprehensive', order: 4, title: '第1段階を通して見直す', shortTitle: '第1段階を通して確認', description: '計算と方程式を単元横断で確認し、第2段階へ進む土台を整えます。', skillIds: ['negative-power', 'distributive', 'linear-fraction', 'simultaneous-basic', 'square-root-calc', 'factor-formula', 'quadratic-basic'], kind: 'comprehensive' }
+];
+const stage1Unit = id => stage1ReviewUnits.find(unit => unit.id === id);
+
+const stage2ReviewUnits = [
+  { id: 'coordinates', order: 1, title: '座標を正確に読む', description: 'xとy、象限、対称、2点の差を確認します。', skillIds: ['coordinate-basic'] },
+  { id: 'proportion', order: 2, title: '比例と反比例を見分ける', description: '表・式・グラフと、一定になる量の違いを確認します。', skillIds: ['proportion-basic', 'inverse-proportion'] },
+  { id: 'rate', order: 3, title: '変化の割合をつかむ', description: 'xとyの増加量から、傾きへつなげます。', skillIds: ['rate-of-change'] },
+  { id: 'linear', order: 4, title: '一次関数を表・式・グラフで結ぶ', description: '傾き、切片、値、変域を一続きで確認します。', skillIds: ['linear-function-basic'] },
+  { id: 'lines', order: 5, title: '直線の式と交点', description: '1点・2点・平行条件・2直線の交点を確認します。', skillIds: ['line-equation'] },
+  { id: 'linear-word', order: 6, title: '一次関数を文章から作る', description: '料金、水槽、移動で、変わらない量と増え方を見つけます。', skillIds: ['linear-function-word'] },
+  { id: 'quadratic', order: 7, title: '関数 y=ax² を読む', description: '放物線、比例定数、変域、変化の割合を確認します。', skillIds: ['quadratic-function-basic'] },
+  { id: 'application', order: 8, title: '関数と図形・規則性', description: '交点、面積、n番目の式までを入試基礎として確認します。', skillIds: ['function-geometry', 'patterns-sequences'] }
+];
+const stage2Unit = id => stage2ReviewUnits.find(unit => unit.id === id);
+
+// 見直しは、先の教材を予告するのではなく、学習済み範囲を短く確認する導線として扱う。
+const hasSeenSkill = skillId => Boolean(masteryFor(state, skillId).lastSeen);
+const reviewDone = (stage, unitId) => Boolean(state.reviewProgress?.[stage]?.[unitId]?.completed);
+
+function stage1UnitUnlocked(unit) {
+  if (unit.kind === 'comprehensive') {
+    return stage1ReviewUnits.filter(item => item.kind === 'checkpoint').every(item => reviewDone('stage1', item.id));
+  }
+  return unit.skillIds.every(hasSeenSkill);
+}
+
+function nextStage1Review() {
+  const checkpoints = stage1ReviewUnits.filter(unit => unit.kind === 'checkpoint');
+  const pending = checkpoints.find(unit => stage1UnitUnlocked(unit) && !reviewDone('stage1', unit.id));
+  if (pending) return pending;
+  const comprehensive = stage1Unit('comprehensive');
+  if (stage1UnitUnlocked(comprehensive) && !reviewDone('stage1', comprehensive.id)) return comprehensive;
+  return null;
+}
+
+function stage2ReviewStatus() {
+  const coveredUnits = stage2ReviewUnits.filter(unit => unit.skillIds.some(hasSeenSkill));
+  return {
+    covered: coveredUnits.length,
+    total: stage2ReviewUnits.length,
+    unlocked: reviewDone('stage1', 'comprehensive') && coveredUnits.length === stage2ReviewUnits.length
+  };
+}
+
+
 const esc = value => String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const num = (value, extra = '') => `<span class="num${extra ? ` ${extra}` : ''}">${esc(value)}</span>`;
 const typeset = () => window.MathJax?.typesetPromise?.([app]).catch(console.warn);
@@ -85,6 +135,11 @@ function renderHome() {
   const remaining = Math.max(0, plan.questions - doneToday);
   const latestWin = [...state.attempts].reverse().find(a => a.correct && a.hintsUsed === 0 && !a.explanationViewed);
   const winSkill = latestWin ? getSkill(latestWin.skillId) : null;
+  const stage1Review = nextStage1Review();
+  const reviewStatus = stage2ReviewStatus();
+  const currentReviewCard = stage1Review ? `
+    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>${esc(stage1Review.shortTitle)}</h2><p class="lead">${esc(stage1Review.description)} 約5分、まずは3問です。</p></div><button id="stage1-review-button" class="secondary-button" type="button">確認する</button></section>` : reviewStatus.unlocked ? `
+    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>第2段階を通して見直す</h2><p class="lead">一度取り組んだ表・式・グラフを、座標から規則性まで順番につなぎ直します。</p></div><button id="stage2-review-button" class="secondary-button" type="button">確認する</button></section>` : '';
   const countdown = days === null
     ? `<button class="inline-link" id="set-date-link" type="button">入試日を設定して学習計画を作る</button>`
     : days < 0
@@ -112,8 +167,11 @@ function renderHome() {
       <button id="start-session" class="primary-button wide" type="button">${doneToday ? '次の' : '最初の'}${num(3)}問を始める</button>
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
     </section>
+    ${currentReviewCard}
     <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さ、割合、一次関数に加え、正方形の面積変化を二次関数へ結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
+  document.querySelector('#stage1-review-button')?.addEventListener('click', () => startSession(false, `review1:${stage1Review.id}`));
+  document.querySelector('#stage2-review-button')?.addEventListener('click', () => navigate('/stage2-review'));
   document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
 }
@@ -126,16 +184,38 @@ function makeItemsFromTemplates(source, count = 3) {
   return chosen.map(template => ({ template, problem: template.generate() }));
 }
 
+function reviewItems(unit) {
+  const source = templates
+    .filter(template => unit.skillIds.includes(template.skillId))
+    .sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
+  const selected = [];
+  for (const skillId of unit.skillIds) {
+    const candidates = source.filter(template => template.skillId === skillId);
+    if (candidates.length) selected.push(candidates[Math.min(selected.length, candidates.length - 1)]);
+  }
+  for (const template of source) {
+    if (selected.length >= 3) break;
+    if (!selected.some(item => item.id === template.id)) selected.push(template);
+  }
+  return makeItemsFromTemplates(selected.length ? selected : source, 3);
+}
+
 function startSession(continueExisting = false, mode = 'daily') {
   if (!continueExisting || !session || session.mode !== mode) {
     session = { mode, items: [], index: 0, results: [], chunkStart: 0, recordedChunks: 0 };
   }
   session.chunkStart = session.items.length;
-  const nextItems = mode.startsWith('skill:')
-    ? makeItemsFromTemplates(templates.filter(template => template.skillId === mode.slice(6)), 3)
-    : mode.endsWith('-word')
-      ? makeItemsFromTemplates(templates.filter(template => template.pack === mode), 3)
-      : chooseSession(state, 3);
+  const reviewStage = mode.startsWith('review1:') ? 'stage1' : mode.startsWith('review2:') ? 'stage2' : null;
+  const reviewUnit = reviewStage === 'stage1' ? stage1Unit(mode.slice(8)) : reviewStage === 'stage2' ? stage2Unit(mode.slice(8)) : null;
+  session.reviewUnit = reviewUnit || session.reviewUnit || null;
+  session.reviewStage = reviewStage || session.reviewStage || null;
+  const nextItems = reviewUnit
+    ? reviewItems(reviewUnit)
+    : mode.startsWith('skill:')
+      ? makeItemsFromTemplates(templates.filter(template => template.skillId === mode.slice(6)), 3)
+      : mode.endsWith('-word')
+        ? makeItemsFromTemplates(templates.filter(template => template.pack === mode), 3)
+        : chooseSession(state, 3);
   session.items.push(...nextItems);
   navigate('/practice');
   renderPractice();
@@ -159,8 +239,7 @@ function renderPractice() {
       </div>
       <div class="problem-text">${problem.prompt}</div>
       <form id="answer-form" class="answer-form">
-        <label class="answer-label" for="answer-input">答えを入力</label>
-        <input id="answer-input" class="answer-input" inputmode="decimal" autocomplete="off" aria-describedby="feedback" required>
+        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="answer-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="answer-input">答えを入力</label><input id="answer-input" class="answer-input" inputmode="decimal" autocomplete="off" aria-describedby="feedback" required>`}
         <button class="primary-button" type="submit">答える</button>
       </form>
       <div id="feedback" aria-live="polite"></div>
@@ -174,13 +253,18 @@ function renderPractice() {
   document.querySelector('#hint-button')?.addEventListener('click', () => showHint(item));
   document.querySelector('#breakdown-button')?.addEventListener('click', () => startBreakdown(item));
   document.querySelector('#explanation-button').addEventListener('click', () => showExplanation(item));
-  document.querySelector('#answer-input').focus();
+  document.querySelector('#answer-input')?.focus();
   typeset();
 }
 
 function checkAnswer(event, item) {
   event.preventDefault();
-  const input = document.querySelector('#answer-input').value;
+  const choiceInputs = [...document.querySelectorAll('input[name="answer-choice"]:checked')];
+  const input = choiceInputs.length ? choiceInputs.map(input => input.value).join(',') : document.querySelector('#answer-input')?.value || '';
+  if (item.problem.choices && !choiceInputs.length) {
+    document.querySelector('#feedback').innerHTML = '<div class="feedback incorrect"><strong>選択肢を選んでください。</strong></div>';
+    return;
+  }
   const correct = item.problem.evaluate(input);
   item.attemptCount += 1;
   const attempt = recordAttempt(state, {
@@ -267,7 +351,19 @@ function renderSessionEnd() {
   const chunkResults = session.results.slice(session.recordedChunks * 3);
   const correct = chunkResults.filter(r => r.correct).length;
   const independent = chunkResults.filter(r => r.correct && r.hintsUsed === 0 && !r.explanationViewed).length;
-  finishSession(state, { total: 3, correct, independent });
+  finishSession(state, { total: 3, correct, independent, mode: session.mode });
+  if (session.reviewUnit) {
+    const reviewStage = session.reviewStage || 'stage2';
+    state.reviewProgress ||= { stage1: {}, stage2: {} };
+    state.reviewProgress[reviewStage] ||= {};
+    const previous = state.reviewProgress[reviewStage][session.reviewUnit.id] || {};
+    state.reviewProgress[reviewStage][session.reviewUnit.id] = {
+      completed: true,
+      independent: Math.max(previous.independent || 0, independent),
+      correct: Math.max(previous.correct || 0, correct),
+      lastCompletedAt: new Date().toISOString()
+    };
+  }
   session.recordedChunks += 1;
   saveState(state);
   const plan = planFor(daysUntilExam());
@@ -281,10 +377,41 @@ function renderSessionEnd() {
       <p class="lead">自力で解けた問題は${num(independent)}問でした。${remaining > 0 ? `今日は、あと${num(remaining)}問ほど進めると標準ペースです。` : '今日のおすすめ量に到達しました。続ける場合も、無理に増やす必要はありません。'}</p>
       <div class="history-list">${chunkResults.map(r => `<div class="history-row"><span class="result-mark ${r.hintsUsed === 0 && !r.explanationViewed ? 'ok' : 'ng'}">${r.hintsUsed === 0 && !r.explanationViewed ? '自力' : '練習中'}</span><span>${esc(r.title)}</span><span>${num(r.hintsUsed, 'light')}ヒント</span></div>`).join('')}</div>
       <div class="continue-panel"><strong>もう少し続けられそうですか？</strong><p>次も${num(3)}問だけです。終わったら、また止められます。</p></div>
-      <div class="button-row"><button id="continue-button" class="primary-button">あと${num(3)}問続ける</button><button id="finish-button" class="secondary-button">今日はここまで</button></div>
+      <div class="button-row"><button id="continue-button" class="primary-button">${session.reviewUnit ? '同じ範囲をもう3問' : `あと${num(3)}問続ける`}</button><button id="finish-button" class="secondary-button">${session.reviewUnit ? '見直しへ戻る' : '今日はここまで'}</button></div>
     </section>`;
   document.querySelector('#continue-button').addEventListener('click', () => startSession(true, session.mode || 'daily'));
-  document.querySelector('#finish-button').addEventListener('click', () => { session = null; navigate('/home'); });
+  document.querySelector('#finish-button').addEventListener('click', () => { const reviewStage = session?.reviewStage; session = null; navigate(reviewStage === 'stage1' ? '/stage1-review' : reviewStage === 'stage2' ? '/stage2-review' : '/home'); });
+}
+
+
+function renderStage1Review() {
+  state.reviewProgress ||= { stage1: {}, stage2: {} };
+  state.reviewProgress.stage1 ||= {};
+  const completed = stage1ReviewUnits.filter(unit => reviewDone('stage1', unit.id)).length;
+  app.innerHTML = `
+    <section class="hero"><p class="eyebrow">Stage 1 review</p><h1>計算と方程式を、短く確かめる。</h1><p class="lead">今まで取り組んだ範囲だけを3問ずつ確認します。先の確認は、必要な学習が済むまで表示しません。</p></section>
+    <section class="roadmap-overview card review-summary"><strong>第1段階の確認</strong><div><span>${num(completed, 'light')} / ${num(stage1ReviewUnits.length, 'light')} 単位</span><b>→</b><span>基礎計算から二次方程式まで</span></div><p>自力で解けなかった内容は、日々の出題と基礎補修へ戻されます。</p></section>
+    <section class="review-unit-list">${stage1ReviewUnits.filter(unit => stage1UnitUnlocked(unit) || reviewDone('stage1', unit.id)).map(unit => {
+      const progress = state.reviewProgress.stage1[unit.id];
+      const status = progress?.completed ? (progress.independent === 3 ? '確認済み' : `練習中・自力 ${progress.independent}/3`) : '確認できます';
+      return `<article class="card review-unit-card ${progress?.completed ? 'completed' : ''}"><div class="review-unit-number">${num(String(unit.order).padStart(2,'0'), 'light')}</div><div><span class="pill ${progress?.independent === 3 ? 'success' : progress?.completed ? 'warning' : ''}">${status}</span><h2>${esc(unit.title)}</h2><p>${esc(unit.description)}</p><div class="review-skill-tags">${unit.skillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></div><button class="secondary-button review1-start-button" type="button" data-unit="${esc(unit.id)}">${progress?.completed ? 'もう一度確認' : '3問で確認'}</button></article>`;
+    }).join('')}</section>`;
+  document.querySelectorAll('.review1-start-button').forEach(button => button.addEventListener('click', () => startSession(false, `review1:${button.dataset.unit}`)));
+}
+
+function renderStage2Review() {
+  state.reviewProgress ||= { stage2: {} };
+  state.reviewProgress.stage2 ||= {};
+  const completed = stage2ReviewUnits.filter(unit => state.reviewProgress.stage2[unit.id]?.completed).length;
+  app.innerHTML = `
+    <section class="hero"><p class="eyebrow">Stage 2 review</p><h1>第2段階を、最初からつなぎ直す。</h1><p class="lead">各単元を3問ずつ確認します。自力で解けなかった範囲は、終了後も弱点として残り、日々の出題へ戻されます。</p></section>
+    <section class="roadmap-overview card review-summary"><strong>通し見直しの進捗</strong><div><span>${num(completed, 'light')} / ${num(stage2ReviewUnits.length, 'light')} 単位</span><b>→</b><span>座標から規則性まで</span></div><p>一度終えた単位も、数字を変えて何度でも確認できます。</p></section>
+    <section class="review-unit-list">${stage2ReviewUnits.map(unit => {
+      const progress = state.reviewProgress.stage2[unit.id];
+      const status = progress?.completed ? `確認済み・自力 ${progress.independent}/3` : '未確認';
+      return `<article class="card review-unit-card ${progress?.completed ? 'completed' : ''}"><div class="review-unit-number">${num(String(unit.order).padStart(2,'0'), 'light')}</div><div><span class="pill ${progress?.completed ? 'success' : ''}">${status}</span><h2>${esc(unit.title)}</h2><p>${esc(unit.description)}</p><div class="review-skill-tags">${unit.skillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></div><button class="secondary-button review-start-button" type="button" data-unit="${esc(unit.id)}">${progress?.completed ? 'もう一度確認' : '3問で確認'}</button></article>`;
+    }).join('')}</section>`;
+  document.querySelectorAll('.review-start-button').forEach(button => button.addEventListener('click', () => startSession(false, `review2:${button.dataset.unit}`)));
 }
 
 function renderWordProblems() {
@@ -393,6 +520,11 @@ function route() {
   const path = location.hash.replace(/^#/, '') || '/home';
   if (!state.profile?.onboardingCompleted && path !== '/settings') renderOnboarding();
   else if (path === '/practice') renderPractice();
+  else if (path === '/stage1-review') renderStage1Review();
+  else if (path === '/stage2-review') {
+    if (stage2ReviewStatus().unlocked) renderStage2Review();
+    else { navigate('/home'); renderHome(); }
+  }
   else if (path === '/word-problems') renderWordProblems();
   else if (path === '/skills') renderSkills();
   else if (path === '/history') renderHistory();

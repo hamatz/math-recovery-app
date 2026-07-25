@@ -259,3 +259,126 @@ h2 { font-size: 25px; }
   .review-unit-card { grid-template-columns: 42px minmax(0,1fr); }
   .review-unit-card .review-start-button { grid-column: 1 / -1; width:100%; }
 }
+
+/* 第3段階：図形SVG */
+.geometry-wrap {
+  margin: 1.1rem auto .4rem;
+  max-width: 620px;
+}
+.geometry-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.geometry-bg {
+  fill: rgba(255, 255, 255, .72);
+  stroke: rgba(68, 85, 75, .12);
+  stroke-width: 1.5;
+}
+.geometry-line {
+  stroke: #33443b;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.geometry-point {
+  fill: #33443b;
+}
+.geometry-label,
+.geometry-angle-label {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  fill: #24332b;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, .94);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.geometry-label { font-size: 18px; }
+.geometry-angle-label { font-size: 17px; }
+.geometry-arc {
+  stroke: #b05b48;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+}
+.geometry-mark,
+.geometry-parallel,
+.geometry-right {
+  stroke: #b05b48;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.geometry-arrow { fill: #33443b; }
+.proof-lines {
+  margin: 1rem 0 .5rem;
+  padding-left: 1.7rem;
+  text-align: left;
+}
+.proof-lines li {
+  margin: .55rem 0;
+  padding-left: .2rem;
+}
+@media (max-width: 560px) {
+  .geometry-wrap { margin-left: -.35rem; margin-right: -.35rem; }
+  .geometry-label { font-size: 20px; }
+  .geometry-angle-label { font-size: 19px; }
+  .geometry-line { stroke-width: 3.4; }
+}
+
+.choice-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.answer-choices {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+.answer-choice {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 14px;
+  border: 1px solid var(--line, #ddd8cf);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  line-height: 1.55;
+}
+.answer-choice:hover {
+  border-color: var(--primary, #66735f);
+}
+.answer-choice:has(input:checked) {
+  border-color: var(--primary, #66735f);
+  box-shadow: 0 0 0 2px rgba(102,115,95,.12);
+  background: #f8faf6;
+}
+.answer-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice-symbol {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid #c9c5bb;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.answer-choice:has(input:checked) .choice-symbol {
+  color: #fff;
+  background: var(--primary, #66735f);
+  border-color: var(--primary, #66735f);
+}
