@@ -382,3 +382,6 @@ h2 { font-size: 25px; }
   background: var(--primary, #66735f);
   border-color: var(--primary, #66735f);
 }
+
+.geometry-circle { fill: none; stroke: #33443b; stroke-width: 3; }
+.geometry-highlight { stroke: #b85f45; stroke-width: 4; }

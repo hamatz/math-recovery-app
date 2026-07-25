@@ -154,7 +154,7 @@ const textEvaluator = (...accepted) => input => {
   return accepted.map(item => String(item).replace(/\s+/g, '').replace(/[，、]/g, ',')).includes(value);
 };
 
-const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], parallels = [], rightAngles = [], labels = true, viewBox = [0, 0, 520, 340] }) => {
+const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], parallels = [], rightAngles = [], circles = [], labels = true, viewBox = [0, 0, 520, 340] }) => {
   const [vx, vy, vw, vh] = viewBox;
   const byId = Object.fromEntries(points.map(point => [point.id, point]));
   const line = (aId, bId, className = 'geometry-line') => {
@@ -167,6 +167,7 @@ const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], 
     const ex=q.x+dx/len*55, ey=q.y+dy/len*55;
     return `<line class="geometry-line" x1="${p.x}" y1="${p.y}" x2="${ex}" y2="${ey}" marker-end="url(#geo-arrow)"/>`;
   }).join('');
+  const circleMarkup = circles.map(circle => `<circle class="geometry-circle" cx="${circle.cx}" cy="${circle.cy}" r="${circle.r}"/>`).join('');
   const pointMarkup = points.map(point => `<g><circle class="geometry-point" cx="${point.x}" cy="${point.y}" r="4"/>${labels ? `<text class="geometry-label" x="${point.x+(point.dx??10)}" y="${point.y+(point.dy??-10)}">${point.label || point.id}</text>` : ''}</g>`).join('');
   const markMarkup = marks.map(([aId,bId,count=1]) => {
     const a=byId[aId], b=byId[bId], mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy)||1, nx=-dy/len, ny=dx/len;
@@ -187,7 +188,7 @@ const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], 
     const rad=d=>d*Math.PI/180, x1=cx+r*Math.cos(rad(start)), y1=cy+r*Math.sin(rad(start)), x2=cx+r*Math.cos(rad(end)), y2=cy+r*Math.sin(rad(end)), large=Math.abs(end-start)>180?1:0, sweep=end>start?1:0;
     return `<path class="${className}" d="M ${x1} ${y1} A ${r} ${r} 0 ${large} ${sweep} ${x2} ${y2}"/>${label?`<text class="geometry-angle-label" x="${labelX}" y="${labelY}">${label}</text>`:''}`;
   }).join('');
-  return `<div class="geometry-wrap"><svg class="geometry-diagram" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="図形問題の図"><defs><marker id="geo-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="geometry-arrow"/></marker></defs><rect class="geometry-bg" x="8" y="8" width="${vw-16}" height="${vh-16}" rx="18"/>${segmentMarkup}${rayMarkup}${arcMarkup}${rightMarkup}${markMarkup}${parallelMarkup}${pointMarkup}</svg></div>`;
+  return `<div class="geometry-wrap"><svg class="geometry-diagram" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="図形問題の図"><defs><marker id="geo-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="geometry-arrow"/></marker></defs><rect class="geometry-bg" x="8" y="8" width="${vw-16}" height="${vh-16}" rx="18"/>${circleMarkup}${segmentMarkup}${rayMarkup}${arcMarkup}${rightMarkup}${markMarkup}${parallelMarkup}${pointMarkup}</svg></div>`;
 };
 
 export const roadmapStages = [
@@ -268,13 +269,13 @@ export const skills = [
   // 第3段階：図形・確率・データ
   skill('angle-basic', 'geometry', '角度', '基本図形と角度', '対頂角、平行線、内角・外角', ['negative-add'], 'available'),
   skill('construction-basic', 'geometry', '作図', '基本作図', '垂直二等分線・角の二等分線・垂線', ['angle-basic']),
-  skill('area-volume', 'geometry', '面積・体積', '面積・体積・空間図形', '公式、展開図、表面積と体積', ['decimal-four-operations', 'unit-conversion']),
+  skill('area-volume', 'geometry', '面積・体積', '面積・体積・空間図形', '公式、展開図、表面積と体積', ['decimal-four-operations', 'unit-conversion'], 'available'),
   skill('congruence-basic', 'geometry', '合同', '合同条件', '対応する辺・角と3つの合同条件', ['angle-basic'], 'available'),
   skill('proof-foundation', 'geometry', '証明', '証明の基礎', '仮定・結論・根拠を区別する', ['congruence-basic', 'literal-expression'], 'available'),
   skill('triangle-quadrilateral', 'geometry', '図形の性質', '三角形・四角形の性質', '二等辺三角形と平行四辺形', ['proof-foundation'], 'available'),
-  skill('similarity-basic', 'geometry', '相似', '相似条件と相似比', '対応、線分比、面積比', ['proof-foundation', 'ratio-basic']),
-  skill('circle-basic', 'geometry', '円', '円周角と接線', '中心角、円周角、接線の性質', ['angle-basic', 'proof-foundation']),
-  skill('pythagorean-basic', 'geometry', '三平方', '三平方の定理', '平面・空間・座標の長さ', ['square-root-calc', 'area-volume']),
+  skill('similarity-basic', 'geometry', '相似', '相似条件と相似比', '対応、線分比、面積比', ['proof-foundation', 'ratio-basic'], 'available'),
+  skill('circle-basic', 'geometry', '円', '円周角と接線', '中心角、円周角、接線の性質', ['angle-basic', 'proof-foundation'], 'available'),
+  skill('pythagorean-basic', 'geometry', '三平方', '三平方の定理', '平面・空間・座標の長さ', ['square-root-calc', 'area-volume'], 'available'),
   skill('counting-basic', 'geometry', '場合の数', '場合の数', '樹形図・表で重複なく数える', ['whole-four-operations']),
   skill('probability-basic', 'geometry', '確率', '確率の基本', '起こりうる場合と目的の場合を数える', ['counting-basic', 'fraction-four-operations']),
   skill('data-summary', 'geometry', '資料の活用', '代表値と度数分布', '平均・中央値・最頻値・ヒストグラム', ['average-basic', 'decimal-four-operations']),
@@ -1460,6 +1461,107 @@ export const templates = [
         hints:['速さをxへ代入します。','xは2乗してからaを掛けます。'],
         breakdown:[{question:`速さが${speed}m/sのとき、xへ代入する数はいくつですか。`,answer:String(speed),explanation:`x=${speed}です。`},{question:'距離を求める式はどれですか。',options:[`${a}×${speed}^2`,`${a}×${speed}`,`${a}+${speed}^2`],answer:`${a}×${speed}^2`,explanation:'y=ax²へ速さを代入します。'}],
         explanation:[`$y=${a}x^2$`,`$x=${speed}$ を代入`,`$y=${a}\\times${speed}^2=${answer}$`,`答えは ${answer}`],commonMistake:'速さが2倍になると距離は2倍ではなく4倍になる。'};
+    }
+  }
+
+,
+  {
+    id: 'area-rectangle-01', skillId: 'area-volume', title: '長方形の面積', difficulty: 1,
+    generate() {
+      const w=int(3,12), h=int(2,9), answer=w*h;
+      const diagram=geometrySvg({points:[{id:'A',x:120,y:80},{id:'B',x:400,y:80},{id:'C',x:400,y:260},{id:'D',x:120,y:260}],segments:[['A','B'],['B','C'],['C','D'],['D','A']],viewBox:[0,0,520,340]});
+      return {prompt:`${diagram}縦${h}cm、横${w}cmの長方形の面積を求めなさい。`,answer,unit:'cm²',evaluate:numericEvaluator(answer),invalidAnswers:[w+h,2*(w+h)],hints:['長方形の面積は、縦×横です。'],explanation:[`$${h}\\times${w}=${answer}$`,`答えは ${answer}`],commonMistake:'周の長さではなく、縦と横を掛ける。'};
+    }
+  },
+  {
+    id: 'volume-triangular-prism-01', skillId: 'area-volume', title: '三角柱の体積', difficulty: 3,
+    generate() {
+      const b=pick([4,6,8,10]), h=pick([3,5,7]), length=pick([4,6,8]), base=b*h/2, answer=base*length;
+      return {prompt:`底面が底辺${b}cm、高さ${h}cmの三角形で、柱の高さが${length}cmの三角柱があります。体積を求めなさい。`,answer,unit:'cm³',evaluate:numericEvaluator(answer),invalidAnswers:[b*h*length,base+length],hints:['まず底面の三角形の面積を求めます。','柱の体積＝底面積×高さです。'],explanation:[`底面積は $${b}\\times${h}\\div2=${base}$`,`体積は $${base}\\times${length}=${answer}$`,`答えは ${answer}`],commonMistake:'三角形の面積で2で割ることを忘れない。'};
+    }
+  },
+  {
+    id: 'surface-cuboid-01', skillId: 'area-volume', title: '直方体の表面積', difficulty: 3,
+    generate() {
+      const a=int(2,7), b=int(3,8), c=int(4,9), answer=2*(a*b+b*c+c*a);
+      return {prompt:`縦${a}cm、横${b}cm、高さ${c}cmの直方体の表面積を求めなさい。`,answer,unit:'cm²',evaluate:numericEvaluator(answer),invalidAnswers:[a*b*c,a*b+b*c+c*a],hints:['同じ大きさの面が2枚ずつあります。',`$2(${a}\\times${b}+${b}\\times${c}+${c}\\times${a})$ と表せます。`],explanation:[`$2(${a*b}+${b*c}+${c*a})$`,`$=${answer}$`,`答えは ${answer}`],commonMistake:'体積と混同せず、6つの面の面積を足す。'};
+    }
+  },
+  {
+    id: 'similarity-corresponding-side-01', skillId: 'similarity-basic', title: '相似な三角形の対応する辺', difficulty: 2,
+    generate() {
+      const base=pick([3,4,5,6]), scale=pick([2,3]), small=pick([4,5,6,7]), answer=small*scale;
+      const diagram=geometrySvg({points:[{id:'A',x:70,y:250},{id:'B',x:200,y:250},{id:'C',x:120,y:100},{id:'D',x:285,y:270},{id:'E',x:470,y:270},{id:'F',x:355,y:55}],segments:[['A','B'],['B','C'],['C','A'],['D','E'],['E','F'],['F','D']],viewBox:[0,0,520,340]});
+      return {prompt:`${diagram}$\\triangle ABC\\sim\\triangle DEF$ で、相似比 $AB:DE=1:${scale}$ です。$BC=${small}$cmのとき、対応する辺$EF$の長さを求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[small/scale,small+scale],hints:['相似の式に書かれた頂点の順序を対応させます。','BCに対応するのはEFです。'],explanation:[`$BC:EF=1:${scale}$`,`$EF=${small}\\times${scale}=${answer}$`,`答えは ${answer}`],commonMistake:'対応する頂点の順序を確認してから比を使う。'};
+    }
+  },
+  {
+    id: 'similarity-condition-01', skillId: 'similarity-basic', title: '三角形の相似条件', difficulty: 2,
+    generate() {
+      const choices=[{id:'A',label:'3組の辺の比がすべて等しい'},{id:'B',label:'2組の角がそれぞれ等しい'},{id:'C',label:'2組の辺の比と、その間の角がそれぞれ等しい'},{id:'D',label:'1組の辺の長さだけが等しい'}];
+      return {prompt:'三角形の相似条件として正しいものを、すべて選びなさい。',choices,choiceMode:'multiple',answer:'A,B,C',evaluate:choiceEvaluator(['A','B','C']),invalidAnswers:['A','B','C','D','A,B'],hints:['合同条件ではなく、形が同じになる条件を考えます。'],explanation:['正しい相似条件は A・B・C','答えは A,B,C'],commonMistake:'辺の長さが1組等しいだけでは、相似とは限らない。'};
+    }
+  },
+  {
+    id: 'similarity-area-ratio-01', skillId: 'similarity-basic', title: '相似な図形の面積比', difficulty: 3,
+    generate() {
+      const m=pick([1,2,3]), n=pick([2,3,4,5].filter(x=>x>m)), answer=`${m*m}:${n*n}`;
+      return {prompt:`相似な2つの三角形の相似比が ${m}:${n} です。面積比を最も簡単な整数比で答えなさい。`,answer,evaluate:ratioEvaluator(m*m,n*n),invalidAnswers:[`${m}:${n}`,`${m*2}:${n*2}`],hints:['面積比は相似比をそれぞれ2乗します。'],explanation:[`面積比は $${m}^2:${n}^2$`,`$=${answer}$`,`答えは ${answer}`],commonMistake:'面積比を相似比と同じにせず、2乗する。'};
+    }
+  },
+  {
+    id: 'similarity-parallel-segment-01', skillId: 'similarity-basic', title: '平行線と線分比', difficulty: 4,
+    generate() {
+      const ad=pick([2,3,4,5]), db=pick([2,3,4]), ae=pick([3,4,5,6]), answer=ae*(ad+db)/ad;
+      if(!Number.isInteger(answer)) return this.generate();
+      const diagram=geometrySvg({points:[{id:'A',x:260,y:55},{id:'B',x:70,y:285},{id:'C',x:450,y:285},{id:'D',x:165,y:170},{id:'E',x:355,y:170}],segments:[['A','B'],['A','C'],['B','C'],['D','E']],parallels:[['D','E',1],['B','C',1]],viewBox:[0,0,520,340]});
+      return {prompt:`${diagram}$DE\\parallel BC$ で、$AD=${ad}$cm、$DB=${db}$cm、$AE=${ae}$cmです。$AC$の長さを求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[ae*ad/(ad+db),ae+db],hints:['平行線によって、△ADEと△ABCは相似です。',`$AD:AB=AE:AC$ を使います。`],explanation:[`$AB=${ad}+${db}=${ad+db}$`,`$${ad}:${ad+db}=${ae}:AC$`,`$AC=${answer}$`,`答えは ${answer}`],commonMistake:'ADとDBではなく、対応するADとABを比べる。'};
+    }
+  },
+  {
+    id: 'circle-inscribed-angle-01', skillId: 'circle-basic', title: '中心角と円周角', difficulty: 2,
+    generate() {
+      const answer=pick([25,30,35,40,45,50,55,60]), center=answer*2;
+      const diagram=geometrySvg({points:[{id:'O',x:260,y:175,dx:10,dy:5},{id:'A',x:110,y:220},{id:'B',x:410,y:220},{id:'P',x:260,y:45}],segments:[['O','A'],['O','B'],['P','A'],['P','B']],circles:[{cx:260,cy:175,r:155}],viewBox:[0,0,520,350]});
+      return {prompt:`${diagram}弧ABに対する中心角$\\angle AOB$が${center}°です。同じ弧ABに対する円周角$\\angle APB$を求めなさい。`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[center,180-center],hints:['同じ弧に対する円周角は、中心角の半分です。'],explanation:[`$${center}\\div2=${answer}$`,`答えは ${answer}`],commonMistake:'円周角は中心角と同じではなく、半分になる。'};
+    }
+  },
+  {
+    id: 'circle-same-arc-01', skillId: 'circle-basic', title: '同じ弧に対する円周角', difficulty: 2,
+    generate() {
+      const answer=pick([28,32,36,42,48,54,64]);
+      return {prompt:`同じ円周上に4点A、B、P、Qがあります。$\\angle APB=${answer}°$ のとき、同じ弧ABに対する$\\angle AQB$を求めなさい。`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[180-answer,answer*2],hints:['同じ弧に対する円周角は等しくなります。'],explanation:[`$\\angle AQB=\\angle APB=${answer}°$`,`答えは ${answer}`],commonMistake:'補角にせず、同じ弧に対する円周角はそのまま等しい。'};
+    }
+  },
+  {
+    id: 'circle-tangent-radius-01', skillId: 'circle-basic', title: '接線と半径', difficulty: 2,
+    generate() {
+      const diagram=geometrySvg({points:[{id:'O',x:235,y:175},{id:'T',x:390,y:175},{id:'P',x:390,y:45}],segments:[['O','T'],['T','P']],circles:[{cx:235,cy:175,r:155}],rightAngles:[['T','O','P']],viewBox:[0,0,520,350]});
+      const choices=[{id:'A',label:'45°'},{id:'B',label:'60°'},{id:'C',label:'90°'},{id:'D',label:'180°'}];
+      return {prompt:`${diagram}点Tで円に接する直線TPと、半径OTがつくる角$\\angle OTP$は何度ですか。`,choices,answer:'C',evaluate:choiceEvaluator(['C']),invalidAnswers:['A','B','D'],hints:['接点に引いた半径は、接線に垂直です。'],explanation:['接線と接点を通る半径は垂直','よって90°','答えは C'],commonMistake:'図の見た目ではなく、接線と半径が垂直という性質を使う。'};
+    }
+  },
+  {
+    id: 'pythagorean-hypotenuse-01', skillId: 'pythagorean-basic', title: '斜辺を求める', difficulty: 2,
+    generate() {
+      const triple=pick([[3,4,5],[5,12,13],[6,8,10],[8,15,17]]), [a,b,c]=triple;
+      const diagram=geometrySvg({points:[{id:'A',x:100,y:275},{id:'B',x:420,y:275},{id:'C',x:100,y:65}],segments:[['A','B'],['B','C'],['C','A']],rightAngles:[['A','B','C']],viewBox:[0,0,520,340]});
+      return {prompt:`${diagram}直角をはさむ2辺の長さが${a}cmと${b}cmの直角三角形があります。斜辺の長さを求めなさい。`,answer:c,unit:'cm',evaluate:numericEvaluator(c),invalidAnswers:[a+b,c*c],hints:['斜辺をcとすると、$a^2+b^2=c^2$です。'],explanation:[`$c^2=${a}^2+${b}^2=${c*c}$`,`$c=${c}$`,`答えは ${c}`],commonMistake:'最後に平方根をとって、辺の長さを答える。'};
+    }
+  },
+  {
+    id: 'pythagorean-leg-01', skillId: 'pythagorean-basic', title: '直角をはさむ辺を求める', difficulty: 3,
+    generate() {
+      const triple=pick([[3,4,5],[5,12,13],[6,8,10],[8,15,17]]), known=triple[0], answer=triple[1], hyp=triple[2];
+      return {prompt:`斜辺が${hyp}cm、他の1辺が${known}cmの直角三角形があります。残りの辺の長さを求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[hyp+known,Math.sqrt(hyp*hyp+known*known)],hints:['斜辺の2乗から、分かっている辺の2乗を引きます。'],explanation:[`$x^2=${hyp}^2-${known}^2=${answer*answer}$`,`$x=${answer}$`,`答えは ${answer}`],commonMistake:'斜辺が分かっている場合は、足し算ではなく引き算になる。'};
+    }
+  },
+  {
+    id: 'pythagorean-rectangle-diagonal-01', skillId: 'pythagorean-basic', title: '長方形の対角線', difficulty: 3,
+    generate() {
+      const triple=pick([[3,4,5],[5,12,13],[6,8,10],[8,15,17]]), [w,h,d]=triple;
+      const diagram=geometrySvg({points:[{id:'A',x:100,y:80},{id:'B',x:420,y:80},{id:'C',x:420,y:270},{id:'D',x:100,y:270}],segments:[['A','B'],['B','C'],['C','D'],['D','A'],['A','C','geometry-highlight']],viewBox:[0,0,520,340]});
+      return {prompt:`${diagram}縦${h}cm、横${w}cmの長方形の対角線ACの長さを求めなさい。`,answer:d,unit:'cm',evaluate:numericEvaluator(d),invalidAnswers:[w+h,w*h],hints:['長方形の対角線は、直角三角形の斜辺になります。'],explanation:[`$AC^2=${w}^2+${h}^2=${d*d}$`,`$AC=${d}$`,`答えは ${d}`],commonMistake:'縦と横を足すのではなく、三平方の定理を使う。'};
     }
   }
 
