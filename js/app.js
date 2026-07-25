@@ -1,5 +1,5 @@
 import { loadState, saveState, clearState, exportState, importState } from './storage.js';
-import { skills, getSkill } from './data/problems.js';
+import { skills, templates, getSkill } from './data/problems.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
 
 const app = document.querySelector('#app');
@@ -111,17 +111,30 @@ function renderHome() {
       <p class="lead">${doneToday ? `おすすめ量までは、あと${num(remaining)}問です。過去の遅れは足さず、今日からの現実的な量に毎日組み直します。` : '解説を見ても大丈夫です。ただし、次の類題を自力で解けるまでは定着扱いになりません。'}</p>
       <button id="start-session" class="primary-button wide" type="button">${doneToday ? '次の' : '最初の'}${num(3)}問を始める</button>
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
-    </section>`;
+    </section>
+    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">追いつきや池の周りの典型問題を、「最初の差」「速さの和・差」「何周分か」に分けて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">速さの文章題を見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
+  document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
 }
 
-function startSession(continueExisting = false) {
-  if (!continueExisting || !session) {
-    session = { items: [], index: 0, results: [], chunkStart: 0, recordedChunks: 0 };
+function makeItemsFromTemplates(source, count = 3) {
+  const shuffled = [...source].sort(() => Math.random() - 0.5);
+  const chosen = [];
+  while (chosen.length < count && shuffled.length) chosen.push(shuffled.shift());
+  while (chosen.length < count && source.length) chosen.push(source[Math.floor(Math.random() * source.length)]);
+  return chosen.map(template => ({ template, problem: template.generate() }));
+}
+
+function startSession(continueExisting = false, mode = 'daily') {
+  if (!continueExisting || !session || session.mode !== mode) {
+    session = { mode, items: [], index: 0, results: [], chunkStart: 0, recordedChunks: 0 };
   }
   session.chunkStart = session.items.length;
-  session.items.push(...chooseSession(state, 3));
+  const nextItems = mode === 'speed-word'
+    ? makeItemsFromTemplates(templates.filter(template => template.pack === 'speed-word'), 3)
+    : chooseSession(state, 3);
+  session.items.push(...nextItems);
   navigate('/practice');
   renderPractice();
 }
@@ -150,13 +163,14 @@ function renderPractice() {
       </form>
       <div id="feedback" aria-live="polite"></div>
       <div class="button-row">
-        <button id="hint-button" class="secondary-button" type="button">最初の一手を見る</button>
+        ${problem.breakdown ? '<button id="breakdown-button" class="secondary-button" type="button">問題を小さくほどく</button>' : '<button id="hint-button" class="secondary-button" type="button">最初の一手を見る</button>'}
         <button id="explanation-button" class="ghost-button" type="button">解説を見る</button>
       </div>
       <div id="support-area"></div>
     </section>`;
   document.querySelector('#answer-form').addEventListener('submit', event => checkAnswer(event, item));
-  document.querySelector('#hint-button').addEventListener('click', () => showHint(item));
+  document.querySelector('#hint-button')?.addEventListener('click', () => showHint(item));
+  document.querySelector('#breakdown-button')?.addEventListener('click', () => startBreakdown(item));
   document.querySelector('#explanation-button').addEventListener('click', () => showExplanation(item));
   document.querySelector('#answer-input').focus();
   typeset();
@@ -198,9 +212,43 @@ function showHint(item) {
   typeset();
 }
 
+function startBreakdown(item) {
+  item.breakdownIndex = 0;
+  item.hintsUsed = Math.max(item.hintsUsed, 1);
+  renderBreakdownStep(item);
+}
+
+function renderBreakdownStep(item) {
+  const step = item.problem.breakdown[item.breakdownIndex];
+  const progress = `${item.breakdownIndex + 1} / ${item.problem.breakdown.length}`;
+  const control = step.options
+    ? `<div class="breakdown-options">${step.options.map(option => `<button class="choice-button" type="button" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`
+    : `<form id="breakdown-form" class="mini-answer-form"><input id="breakdown-input" class="answer-input compact" inputmode="decimal" autocomplete="off" required><button class="primary-button" type="submit">確認する</button></form>`;
+  document.querySelector('#support-area').innerHTML = `<div class="breakdown-panel"><div class="breakdown-head"><h3>問題を小さくほどく</h3><span>${num(progress, 'light')}</span></div><p class="breakdown-question">${esc(step.question)}</p>${control}<div id="breakdown-feedback" aria-live="polite"></div></div>`;
+  document.querySelectorAll('.choice-button').forEach(button => button.addEventListener('click', () => checkBreakdown(item, button.dataset.value)));
+  document.querySelector('#breakdown-form')?.addEventListener('submit', event => { event.preventDefault(); checkBreakdown(item, document.querySelector('#breakdown-input').value); });
+  typeset();
+}
+
+function checkBreakdown(item, value) {
+  const step = item.problem.breakdown[item.breakdownIndex];
+  const correct = String(value).trim().replace(/[，,]/g, '') === String(step.answer).trim().replace(/[，,]/g, '');
+  const feedback = document.querySelector('#breakdown-feedback');
+  if (!correct) {
+    feedback.innerHTML = '<div class="mini-feedback incorrect">もう一度、問題文の数字と聞かれていることを見てみよう。</div>';
+    return;
+  }
+  const last = item.breakdownIndex === item.problem.breakdown.length - 1;
+  feedback.innerHTML = `<div class="mini-feedback correct"><strong>ここまで正解。</strong><br>${esc(step.explanation)}<button id="breakdown-next" class="ghost-button" type="button">${last ? '元の問題に戻る' : '次の小さな問いへ'}</button></div>`;
+  document.querySelector('#breakdown-next').addEventListener('click', () => {
+    if (last) document.querySelector('#support-area').innerHTML = '<div class="hint-panel"><h3>式の骨組みができました</h3><p>上の答え欄に、元の問題の答えを入力してみよう。</p></div>';
+    else { item.breakdownIndex += 1; renderBreakdownStep(item); }
+  });
+}
+
 function showExplanation(item) {
   item.explanationViewed = true;
-  document.querySelector('#support-area').innerHTML = `<div class="explanation"><h3>一行ずつ確認</h3><ol class="step-list">${item.problem.explanation.map(step => `<li>${step}</li>`).join('')}</ol><div class="answer">答え：${item.problem.answer}</div><p class="small-note">答えを見た問題は、今回だけでは定着扱いになりません。数字を変えた類題で確認します。</p></div>`;
+  document.querySelector('#support-area').innerHTML = `<div class="explanation"><h3>一行ずつ確認</h3><ol class="step-list">${item.problem.explanation.map(step => `<li>${step}</li>`).join('')}</ol><div class="answer">答え：${item.problem.answer}${item.problem.unit || ''}</div><p class="small-note">答えを見た問題は、今回だけでは定着扱いになりません。数字を変えた類題で確認します。</p></div>`;
   typeset();
 }
 
@@ -224,8 +272,15 @@ function renderSessionEnd() {
       <div class="continue-panel"><strong>もう少し続けられそうですか？</strong><p>次も${num(3)}問だけです。終わったら、また止められます。</p></div>
       <div class="button-row"><button id="continue-button" class="primary-button">あと${num(3)}問続ける</button><button id="finish-button" class="secondary-button">今日はここまで</button></div>
     </section>`;
-  document.querySelector('#continue-button').addEventListener('click', () => startSession(true));
+  document.querySelector('#continue-button').addEventListener('click', () => startSession(true, session.mode || 'daily'));
   document.querySelector('#finish-button').addEventListener('click', () => { session = null; navigate('/home'); });
+}
+
+function renderWordProblems() {
+  const speedTemplates = templates.filter(template => template.pack === 'speed-word');
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">追いつき・出会い・池の周り。式を覚える前に、「最初の差」「1分で変わる距離」「何周分か」を順番に見つけます。</p></section>
+    <section class="card word-pack-card"><div class="status-row"><span class="pill">速さの文章題</span><span class="small-note">全${num(speedTemplates.length, 'light')}パターン</span></div><h2>止まったら、問題を小さくほどけます</h2><p class="lead">通常の問題文に挑戦し、分からなければ途中の小問に切り替えます。小問を使った正解は練習扱いになり、後日、数字を変えてもう一度出題します。</p><div class="pattern-grid">${speedTemplates.map(t => `<div class="pattern-chip">${esc(t.title)}</div>`).join('')}</div><button id="start-word-pack" class="primary-button wide" type="button">速さの文章題を${num(3)}問やってみる</button></section>`;
+  document.querySelector('#start-word-pack').addEventListener('click', () => startSession(false, 'speed-word'));
 }
 
 function renderSettings() {
@@ -276,6 +331,7 @@ function route() {
   const path = location.hash.replace(/^#/, '') || '/home';
   if (!state.profile?.onboardingCompleted && path !== '/settings') renderOnboarding();
   else if (path === '/practice') renderPractice();
+  else if (path === '/word-problems') renderWordProblems();
   else if (path === '/skills') renderSkills();
   else if (path === '/history') renderHistory();
   else if (path === '/settings') renderSettings();
