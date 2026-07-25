@@ -426,25 +426,31 @@ function renderWordProblems() {
       id: 'quantity-word',
       label: '数量と方程式',
       title: '個数・過不足・数の関係を式にする',
-      description: '2種類の商品の代金、余る・足りない、連続する整数を扱います。'
+      description: '代金、過不足、連続する整数、年齢、平均、2桁の整数を扱います。'
     },
     {
       id: 'percentage-word',
       label: '割合と食塩水',
       title: '何を100%とするかを見抜く',
-      description: '割引後の代金、もとの定価、食塩の量、水を加えた後の濃度を扱います。'
+      description: '割引、増減、比の配分、食塩の量と混合を扱います。'
+    },
+    {
+      id: 'relation-word',
+      label: '比例・反比例の文章題',
+      title: '何倍になるか、積が一定かを見抜く',
+      description: '材料の分量、人数と日数、歯車の回転を扱います。'
     },
     {
       id: 'function-word',
       label: '一次関数の文章題',
       title: '変わらない量と、増え方を見つける',
-      description: '基本料金、水槽の水量、2人の移動とグラフの交点を扱います。'
+      description: '基本料金、水槽、移動、ろうそく、温度の変化を扱います。'
     },
     {
       id: 'quadratic-word',
       label: '二次関数の文章題',
       title: '長さの変化を、面積の変化へつなぐ',
-      description: '正方形の一辺と面積の関係を、y=ax²につながる形で扱います。'
+      description: '面積や移動距離が時間・長さの2乗で変化する問題を扱います。'
     }
   ];
   app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">文章を一度に理解しなくても大丈夫です。「何を求めるか」「どの量が同じか」「足すのか引くのか」を順番に見つけます。</p></section>

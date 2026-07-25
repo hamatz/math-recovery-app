@@ -839,7 +839,7 @@ export const templates = [
       const walk=pick([50,60,70]), bike=walk*3, t1=int(2,5), t2=t1+int(2,4), distance=walk*t1+bike*t2;
       const answer=`x=${walk}, y=${bike}`;
       return { prompt:`Aさんは毎分$x$mで${t1}分、続いて自転車で毎分$y$mで${t2}分進み、合計${distance}m進みました。また、$y$は$x$の3倍です。$x,y$を求めなさい。<br><span class="small-note">x=60, y=180 のように入力</span>`, answer, evaluate:pairEvaluator(walk,bike), invalidAnswers:[`x=${bike}, y=${walk}`],
-        hints:[`距離の式は $${t1}x+${t2}y=${distance}$ です。`,'もう1つは $y=3x$ です。'], explanation:[`$\\begin{cases}${t1}x+${t2}y=${distance}\\\\y=3x\\end{cases}$`,`代入して $x=${walk},\\ y=${bike}$`,`答えは ${answer}`], commonMistake:'xとyが何の速さかを最後まで対応させる。' };
+        hints:[`距離の式は $${t1}x+${t2}y=${distance}$ です。`,'もう1つは $y=3x$ です。'], breakdown:[{question:'歩く速さをx、自転車の速さをyとすると、距離の式はどれですか。',options:[`${t1}x+${t2}y=${distance}`,`${t2}x+${t1}y=${distance}`,`x+y=${distance}`],answer:`${t1}x+${t2}y=${distance}`,explanation:'それぞれの速さ×時間を足して全距離にします。'},{question:'自転車の速さが歩く速さの3倍である式はどれですか。',options:['y=3x','x=3y','x+y=3'],answer:'y=3x',explanation:'yがxの3倍です。'}], explanation:[`$\begin{cases}${t1}x+${t2}y=${distance}\\y=3x\end{cases}$`,`代入して $x=${walk},\ y=${bike}$`,`答えは ${answer}`], commonMistake:'xとyが何の速さかを最後まで対応させる。' };
     }
   },
   {
@@ -988,7 +988,7 @@ export const templates = [
     generate() {
       const start=pick([20,30,40,50]), rate=pick([4,5,6,8]), x=int(2,7), y=start+rate*x, answer=linearFunctionText(rate,start);
       return { prompt:`水槽に最初${start}Lの水が入っています。毎分${rate}Lずつ水を加えます。$x$分後の水量を$y$Lとして、$y$を$x$の式で表しなさい。`, answer, evaluate:linearFunctionEvaluator(rate,start), invalidAnswers:[linearFunctionText(start,rate),linearFunctionText(rate,0)],
-        hints:['最初の水量が切片、1分ごとの増加量が傾きです。'], explanation:[`$x$分で増える水量は $${rate}x$ L`,`最初の${start}Lを加えて $y=${rate}x+${start}$`,`答えは ${answer}`], commonMistake:'最初から入っている量を忘れない。' };
+        hints:['最初の水量が切片、1分ごとの増加量が傾きです。'], breakdown:[{question:'時間が0分のときの水量は何Lですか。',answer:String(start),explanation:'最初から入っている水量が切片です。'},{question:'1分ごとの増加量は何Lですか。',answer:String(rate),explanation:'毎分加える量が傾きです。'},{question:'水量を表す式はどれですか。',options:[`y=${rate}x+${start}`,`y=${start}x+${rate}`,`y=${rate}x`],answer:`y=${rate}x+${start}`,explanation:'増えた量に最初の水量を足します。'}], explanation:[`$x$分で増える水量は $${rate}x$ L`,`最初の${start}Lを加えて $y=${rate}x+${start}$`,`答えは ${answer}`], commonMistake:'最初から入っている量を忘れない。' };
     }
   },
   {
@@ -1247,6 +1247,221 @@ export const templates = [
       return {prompt:`平行四辺形で必ず成り立つ性質を、すべて選びなさい。`,answer:correct.join(','),evaluate:choiceEvaluator(correct),choiceMode:'multiple',choices,invalidAnswers:['A','B','C','A,B','A,C','B,C','D','E','F','A,B,C,D'],hints:['平行四辺形すべてに成り立つものを選びます。長方形やひし形だけの性質は除きます。'],explanation:['A・B・Cはいずれも、すべての平行四辺形で成り立つ','Dはひし形、EとFは長方形では成り立つが、一般の平行四辺形には必ずしも成り立たない','答えは A,B,C'],commonMistake:'正しい性質が複数あります。「1つだけ選ぶ」のではなく、一般の平行四辺形すべてに成り立つものを漏れなく選ぶ。'};
     }
   }
+,
+  {
+    id: 'age-relation-01', skillId: 'linear-word', title: '年齢の関係を方程式にする', difficulty: 3, pack: 'quantity-word',
+    generate() {
+      const younger=int(10,16), gap=int(3,8), older=younger+gap, years=int(2,6), futureSum=older+younger+2*years;
+      return { prompt:`姉は妹より${gap}歳年上です。${years}年後の2人の年齢の合計は${futureSum}歳になります。現在の妹の年齢を求めなさい。`, answer:younger, unit:'歳', evaluate:numericEvaluator(younger), invalidAnswers:[older,younger+years],
+        hints:['現在の妹の年齢を $x$ 歳とします。',`現在の姉は $x+${gap}$ 歳です。`,`$${years}$年後は、それぞれの年齢に${years}を足します。`],
+        breakdown:[
+          {question:'現在の妹を $x$ 歳とすると、現在の姉は何歳ですか。',options:[`x+${gap}`,`x-${gap}`,`${gap}x`],answer:`x+${gap}`,explanation:`姉は妹より${gap}歳年上です。`},
+          {question:`${years}年後の妹の年齢はどれですか。`,options:[`x+${years}`,`x-${years}`,`${years}x`],answer:`x+${years}`,explanation:'経過した年数を現在の年齢へ足します。'},
+          {question:'2人の年齢の合計を表す方程式はどれですか。',options:[`(x+${years})+(x+${gap+years})=${futureSum}`,`x+(x+${gap})=${futureSum}`,`(x+${years})(x+${gap+years})=${futureSum}`],answer:`(x+${years})+(x+${gap+years})=${futureSum}`,explanation:'同じ時点である「数年後」の2人の年齢を足します。'}
+        ],
+        explanation:[`妹を $x$ 歳とすると、${years}年後は $x+${years}$ 歳`,`姉の${years}年後は $x+${gap+years}$ 歳`,`$(x+${years})+(x+${gap+years})=${futureSum}$`,`$x=${younger}$`,`答えは ${younger}`], commonMistake:'現在と数年後の年齢を同じ式の中で混ぜず、同じ時点どうしを比べる。' };
+    }
+  },
+  {
+    id: 'average-missing-01', skillId: 'linear-word', title: '平均から不足する値を求める', difficulty: 3, pack: 'quantity-word',
+    generate() {
+      const count=5, average=int(55,85), values=[int(40,90),int(40,90),int(40,90),int(40,90)];
+      const missing=average*count-values.reduce((a,b)=>a+b,0);
+      if (missing<20 || missing>100) return this.generate();
+      return {prompt:`5回のテストの平均点は${average}点でした。最初の4回の点数が${values.join('点、')}点のとき、5回目は何点ですか。`,answer:missing,unit:'点',evaluate:numericEvaluator(missing),invalidAnswers:[average*count,values.reduce((a,b)=>a+b,0)],
+        hints:['平均×個数で、5回分の合計点を求めます。','その合計から、分かっている4回分を引きます。'],
+        breakdown:[
+          {question:'5回分の合計点を求める式はどれですか。',options:[`${average}×5`,`${average}÷5`,`${average}+5`],answer:`${average}×5`,explanation:'平均＝合計÷個数なので、合計＝平均×個数です。'},
+          {question:'5回目の点数を求めるにはどうしますか。',options:['5回分の合計−最初の4回の合計','最初の4回の合計÷4','5回分の合計＋最初の4回の合計'],answer:'5回分の合計−最初の4回の合計',explanation:'全体から分かっている部分を引きます。'}
+        ],
+        explanation:[`5回分の合計は $${average}\\times5=${average*count}$`,`最初の4回の合計は $${values.join('+')}=${values.reduce((a,b)=>a+b,0)}$`,`$${average*count}-${values.reduce((a,b)=>a+b,0)}=${missing}$`,`答えは ${missing}`],commonMistake:'平均点そのものを合計と考えず、まず平均×回数で全体を求める。'};
+    }
+  },
+  {
+    id: 'two-digit-number-01', skillId: 'simultaneous-word', title: '2桁の整数を連立方程式で求める', difficulty: 5, pack: 'quantity-word',
+    generate() {
+      const tens=int(2,8), ones=int(1,9); if(tens===ones) return this.generate();
+      const number=10*tens+ones, reversed=10*ones+tens, sum=tens+ones, diff=Math.abs(number-reversed), larger=number>reversed?'もとの数':'数字を入れ替えた数';
+      const answer=number;
+      return {prompt:`十の位と一の位の和が${sum}である2桁の整数があります。${larger}は、もう一方より${diff}大きくなります。もとの整数を求めなさい。`,answer,evaluate:numericEvaluator(answer),invalidAnswers:[reversed,sum],
+        hints:['十の位を $x$、一の位を $y$ とします。','もとの整数は $10x+y$、数字を入れ替えると $10y+x$ です。',`位の和から $x+y=${sum}$ を作ります。`],
+        breakdown:[
+          {question:'十の位をx、一の位をyとすると、もとの整数はどれですか。',options:['10x+y','x+10y','xy'],answer:'10x+y',explanation:'十の位の数字は10倍して表します。'},
+          {question:'数字を入れ替えた整数はどれですか。',options:['10y+x','10x+y','x+y'],answer:'10y+x',explanation:'今度はyが十の位になります。'},
+          {question:'位の数字の和を表す式はどれですか。',options:[`x+y=${sum}`,`10x+y=${sum}`,`xy=${sum}`],answer:`x+y=${sum}`,explanation:'数字そのものの和なのでx+yです。'}
+        ],
+        explanation:[`$x+y=${sum}$`,`もとの数は $10x+y$、入れ替えた数は $10y+x$`,`条件から $x=${tens},\\ y=${ones}$`,`もとの整数は $10\\times${tens}+${ones}=${number}$`,`答えは ${answer}`],commonMistake:'2桁の数をx+yとせず、十の位を10倍して10x+yと表す。'};
+    }
+  },
+  {
+    id: 'ratio-distribution-01', skillId: 'percentage-discount', title: '比に分けて配分する', difficulty: 3, pack: 'percentage-word',
+    generate() {
+      const a=int(2,6), b=int(2,7), unit=int(20,80), total=(a+b)*unit, answer=a*unit;
+      return {prompt:`${total}円をAさんとBさんで $${a}:${b}$ に分けます。Aさんは何円受け取りますか。`,answer,unit:'円',evaluate:numericEvaluator(answer),invalidAnswers:[total*a/b,total/a],
+        hints:[`比の合計は $${a}+${b}=${a+b}$ です。`,`1つ分は $${total}\\div${a+b}=${unit}$ 円です。`,`Aさんはその${a}つ分です。`],
+        breakdown:[
+          {question:'比の全体はいくつ分ですか。',answer:String(a+b),explanation:`${a}+${b}=${a+b}です。`},
+          {question:'1つ分を求める式はどれですか。',options:[`${total}÷${a+b}`,`${total}÷${a}`,`${total}×${a}`],answer:`${total}÷${a+b}`,explanation:'全体を比の合計で割ります。'}
+        ],
+        explanation:[`比の合計は $${a+b}$`,`1つ分は $${total}\\div${a+b}=${unit}$`,`Aさんは $${unit}\\times${a}=${answer}$`,`答えは ${answer}`],commonMistake:'全体をAの比だけで割らず、まず比の合計で1つ分を求める。'};
+    }
+  },
+  {
+    id: 'percent-change-01', skillId: 'percentage-discount', title: '増加後・減少後の量', difficulty: 3, pack: 'percentage-word',
+    generate() {
+      const original=int(5,30)*100, rate=pick([10,15,20,25,30]), increase=Math.random()<.5, factor=increase?(100+rate):(100-rate), answer=original*factor/100;
+      const word=increase?'増えました':'減りました';
+      return {prompt:`ある商品の価格は${original}円でした。${rate}%${word}。新しい価格はいくらですか。`,answer,unit:'円',evaluate:numericEvaluator(answer),invalidAnswers:[original*rate/100,increase?original-original*rate/100:original+original*rate/100],
+        hints:[increase?`増加後はもとの${100+rate}%です。`:`減少後はもとの${100-rate}%です。`,`$${original}\\times\\frac{${factor}}{100}$ を計算します。`],
+        breakdown:[
+          {question:'新しい価格は、もとの価格の何%ですか。',options:[`${factor}%`,`${rate}%`,`${100}%`],answer:`${factor}%`,explanation:increase?'増えた分を100%へ足します。':'減った分を100%から引きます。'},
+          {question:'新しい価格を求める式はどれですか。',options:[`${original}×${factor}÷100`,`${original}×${rate}÷100`,`${original}÷${factor}×100`],answer:`${original}×${factor}÷100`,explanation:'もとの価格に、増減後の割合を掛けます。'}
+        ],
+        explanation:[`増減後はもとの $${factor}%$`,`$${original}\\times\\frac{${factor}}{100}=${answer}$`,`答えは ${answer}`],commonMistake:'変化した部分だけでなく、変化後の全体を答える。'};
+    }
+  },
+  {
+    id: 'salt-mix-01', skillId: 'mixture-basic', title: '2種類の食塩水を混ぜる', difficulty: 5, pack: 'percentage-word',
+    generate() {
+      const w1=pick([100,200,300]), w2=pick([100,200,300]), c1=pick([4,6,8,10]), c2=pick([12,14,16,18]);
+      const salt1=w1*c1/100, salt2=w2*c2/100, total=w1+w2, answer=(salt1+salt2)/total*100;
+      if(!Number.isInteger(answer)) return this.generate();
+      return {prompt:`${c1}%の食塩水${w1}gと、${c2}%の食塩水${w2}gを混ぜました。できた食塩水の濃度は何%ですか。`,answer,unit:'%',evaluate:numericEvaluator(answer),invalidAnswers:[(c1+c2)/2,c1+c2],
+        hints:['濃度を直接平均せず、まずそれぞれの食塩の量を求めます。',`1つ目の食塩は $${w1}\\times${c1}\\div100=${salt1}$g。`,`2つ目の食塩は $${w2}\\times${c2}\\div100=${salt2}$g。`],
+        breakdown:[
+          {question:'混ぜた後の食塩の量は何gですか。',answer:String(salt1+salt2),explanation:`${salt1}+${salt2}=${salt1+salt2}gです。`},
+          {question:'混ぜた後の食塩水全体は何gですか。',answer:String(total),explanation:`${w1}+${w2}=${total}gです。`},
+          {question:'濃度を求める式はどれですか。',options:[`${salt1+salt2}÷${total}×100`,`${c1}+${c2}÷2`,`${total}÷${salt1+salt2}×100`],answer:`${salt1+salt2}÷${total}×100`,explanation:'食塩の合計÷食塩水全体×100です。'}
+        ],
+        explanation:[`食塩は $${salt1}+${salt2}=${salt1+salt2}$g`,`全体は $${total}$g`,`$${salt1+salt2}\\div${total}\\times100=${answer}$`,`答えは ${answer}`],commonMistake:'重さが違う場合、濃度どうしを単純に平均しない。'};
+    }
+  },
+  {
+    id: 'train-tunnel-01', skillId: 'speed-basic', title: '電車がトンネルを通過する', difficulty: 4, pack: 'speed-word',
+    generate() {
+      const train=pick([80,100,120,150]), tunnel=pick([300,400,500,600]), seconds=pick([20,25,30,40]);
+      const total=train+tunnel, speed=total/seconds;
+      if(!Number.isInteger(speed)) return this.generate();
+      return {prompt:`長さ${train}mの電車が、長さ${tunnel}mのトンネルに入り始めてから完全に出るまで${seconds}秒かかりました。電車の速さは毎秒何mですか。`,answer:speed,unit:'m',evaluate:numericEvaluator(speed),invalidAnswers:[tunnel/seconds,train/seconds],
+        hints:['先頭が進む距離は、トンネルの長さだけではありません。','電車が完全に出るまで、先頭は「トンネル＋電車の長さ」だけ進みます。'],
+        breakdown:[
+          {question:'電車の先頭が進む距離は何mですか。',answer:String(total),explanation:`${tunnel}+${train}=${total}mです。`},
+          {question:'速さを求める式はどれですか。',options:[`${total}÷${seconds}`,`${tunnel}÷${seconds}`,`${seconds}÷${total}`],answer:`${total}÷${seconds}`,explanation:'速さ＝距離÷時間です。'}
+        ],
+        explanation:[`先頭が進む距離は $${tunnel}+${train}=${total}$m`,`$${total}\\div${seconds}=${speed}$`,`答えは ${speed}`],commonMistake:'トンネルの長さだけでなく、電車自身の長さも進む距離に加える。'};
+    }
+  },
+  {
+    id: 'round-trip-speed-01', skillId: 'simultaneous-word', title: '往復の速さと合計時間', difficulty: 5, pack: 'speed-word',
+    generate() {
+      const distance=pick([6,8,10,12]), out=pick([3,4,5,6]), back=pick([4,5,6,8]);
+      if(distance%out || distance%back || out===back) return this.generate();
+      const total=distance/out+distance/back;
+      return {prompt:`家から目的地まで${distance}kmあります。行きは時速${out}km、帰りは時速${back}kmで移動しました。往復にかかった時間は合計何時間ですか。`,answer:total,unit:'時間',evaluate:numericEvaluator(total),invalidAnswers:[2*distance/((out+back)/2),distance/(out+back)],
+        hints:['行きと帰りの時間を別々に求めます。','時間＝距離÷速さです。','最後に2つの時間を足します。'],
+        breakdown:[
+          {question:'行きにかかる時間は何時間ですか。',answer:String(distance/out),explanation:`${distance}÷${out}=${distance/out}時間です。`},
+          {question:'帰りにかかる時間は何時間ですか。',answer:String(distance/back),explanation:`${distance}÷${back}=${distance/back}時間です。`},
+          {question:'往復時間を求めるにはどうしますか。',options:['行きの時間＋帰りの時間','往復距離÷速さの平均','速さの差で距離を割る'],answer:'行きの時間＋帰りの時間',explanation:'速さが異なるので、それぞれの時間を足します。'}
+        ],
+        explanation:[`行きは $${distance}\\div${out}=${distance/out}$時間`,`帰りは $${distance}\\div${back}=${distance/back}$時間`,`合計は $${distance/out}+${distance/back}=${total}$時間`,`答えは ${total}`],commonMistake:'速さを単純平均せず、行きと帰りの時間を別々に求める。'};
+    }
+  },
+  {
+    id: 'proportion-recipe-01', skillId: 'proportion-basic', title: '人数に合わせて材料を増やす', difficulty: 3, pack: 'relation-word',
+    generate() {
+      const base=pick([2,3,4]), target=base*pick([2,3,4]), amount=pick([50,80,100,120]), answer=amount*target/base;
+      return {prompt:`${base}人分の料理に材料を${amount}g使います。同じ割合で${target}人分作るには、材料は何g必要ですか。`,answer,unit:'g',evaluate:numericEvaluator(answer),invalidAnswers:[amount+target-base,amount*base/target],
+        hints:['人数が何倍になったかを考えます。',`$${target}\\div${base}$ 倍です。`],
+        breakdown:[
+          {question:'人数は何倍になりましたか。',answer:String(target/base),explanation:`${target}÷${base}=${target/base}倍です。`},
+          {question:'材料を求める式はどれですか。',options:[`${amount}×${target/base}`,`${amount}÷${target/base}`,`${amount}+${target-base}`],answer:`${amount}×${target/base}`,explanation:'人数と同じ倍率で材料も増えます。'}
+        ],
+        explanation:[`人数は $${target}\\div${base}=${target/base}$ 倍`,`材料は $${amount}\\times${target/base}=${answer}$g`,`答えは ${answer}`],commonMistake:'人数の増えた「差」ではなく、何倍かを材料へ掛ける。'};
+    }
+  },
+  {
+    id: 'inverse-workers-01', skillId: 'inverse-proportion', title: '人数と作業日数の反比例', difficulty: 4, pack: 'relation-word',
+    generate() {
+      const workers=pick([2,3,4,5,6]), days=pick([6,8,10,12,15]), target=pick([2,3,4,5,6]);
+      if(target===workers || workers*days%target) return this.generate();
+      const answer=workers*days/target;
+      return {prompt:`同じ速さで作業すると、${workers}人で${days}日かかる仕事があります。${target}人で行うと何日かかりますか。`,answer,unit:'日',evaluate:numericEvaluator(answer),invalidAnswers:[days*target/workers,days+(workers-target)],
+        hints:['仕事の総量は「人数×日数」で一定と考えます。',`$${workers}\\times${days}=${workers*days}$ 人日です。`],
+        breakdown:[
+          {question:'仕事全体を表す人数×日数はいくつですか。',answer:String(workers*days),explanation:`${workers}×${days}=${workers*days}です。`},
+          {question:'求める日数をx日とした式はどれですか。',options:[`${target}x=${workers*days}`,`${workers}x=${target*days}`,`x=${days}+${target}`],answer:`${target}x=${workers*days}`,explanation:'人数×日数が一定です。'}
+        ],
+        explanation:[`仕事量は $${workers}\\times${days}=${workers*days}$ 人日`,`$${target}\\times x=${workers*days}$`,`$x=${answer}$`,`答えは ${answer}`],commonMistake:'人数が増えるほど日数は減るため、比例ではなく反比例として考える。'};
+    }
+  },
+  {
+    id: 'inverse-gear-01', skillId: 'inverse-proportion', title: '歯車の回転数', difficulty: 4, pack: 'relation-word',
+    generate() {
+      const teeth1=pick([12,16,18,20,24]), rotations1=pick([10,12,15,18,20]), teeth2=pick([24,30,36,40,48]);
+      if(teeth1*rotations1%teeth2) return this.generate();
+      const answer=teeth1*rotations1/teeth2;
+      return {prompt:`かみ合う2つの歯車があります。歯数${teeth1}の歯車が${rotations1}回転するとき、歯数${teeth2}の歯車は何回転しますか。`,answer,unit:'回転',evaluate:numericEvaluator(answer),invalidAnswers:[rotations1*teeth2/teeth1,rotations1+(teeth2-teeth1)],
+        hints:['かみ合う歯の総数は両方で同じです。','歯数×回転数が一定になります。'],
+        breakdown:[
+          {question:'1つ目の歯車が送る歯の総数はいくつですか。',answer:String(teeth1*rotations1),explanation:`${teeth1}×${rotations1}=${teeth1*rotations1}です。`},
+          {question:'2つ目の回転数をxとした式はどれですか。',options:[`${teeth2}x=${teeth1*rotations1}`,`${teeth1}x=${teeth2*rotations1}`,`x=${teeth2}-${teeth1}`],answer:`${teeth2}x=${teeth1*rotations1}`,explanation:'歯数×回転数を等しくします。'}
+        ],
+        explanation:[`$${teeth1}\\times${rotations1}=${teeth1*rotations1}$`,`$${teeth2}\\times x=${teeth1*rotations1}$`,`$x=${answer}$`,`答えは ${answer}`],commonMistake:'歯数の多い歯車ほど回転数は少なくなる。'};
+    }
+  },
+  {
+    id: 'linear-word-candle-01', skillId: 'linear-function-word', title: 'ろうそくの長さの変化', difficulty: 4, pack: 'function-word',
+    generate() {
+      const initial=pick([24,30,36,40]), decrease=pick([2,3,4]), time=int(2,6), answer=initial-decrease*time;
+      if(answer<=0) return this.generate();
+      return {prompt:`長さ${initial}cmのろうそくが、1分ごとに${decrease}cmずつ短くなります。火をつけてから${time}分後の長さは何cmですか。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[initial+decrease*time,decrease*time],
+        hints:['最初の長さは切片です。','1分ごとに短くなるので、変化の割合は負です。',`長さを $y$、時間を $x$ とすると $y=-${decrease}x+${initial}$ です。`],
+        breakdown:[
+          {question:'変化の割合はどれですか。',options:[String(-decrease),String(decrease),String(initial)],answer:String(-decrease),explanation:'短くなるので負の値です。'},
+          {question:'長さを表す式はどれですか。',options:[`y=-${decrease}x+${initial}`,`y=${decrease}x+${initial}`,`y=${initial}x-${decrease}`],answer:`y=-${decrease}x+${initial}`,explanation:'初めの長さから毎分の減少分を引きます。'}
+        ],
+        explanation:[`$y=-${decrease}x+${initial}$`,`$x=${time}$ を代入`,`$y=-${decrease}\\times${time}+${initial}=${answer}$`,`答えは ${answer}`],commonMistake:'減少する量の傾きはマイナスにする。'};
+    }
+  },
+  {
+    id: 'linear-word-temperature-01', skillId: 'linear-function-word', title: '温度の変化を式にする', difficulty: 4, pack: 'function-word',
+    generate() {
+      const initial=pick([18,20,22,24]), rate=pick([2,3,4]), time=int(3,8), answer=initial+rate*time;
+      return {prompt:`ある液体の温度は最初${initial}℃で、加熱すると1分ごとに${rate}℃ずつ上がります。${time}分後の温度は何℃ですか。`,answer,unit:'℃',evaluate:numericEvaluator(answer),invalidAnswers:[rate*time,initial-rate*time],
+        hints:['最初の温度は、時間が0のときの値です。','1分ごとの増加量が傾きです。'],
+        breakdown:[
+          {question:'時間をx分、温度をy℃とした式はどれですか。',options:[`y=${rate}x+${initial}`,`y=${initial}x+${rate}`,`y=${rate}x-${initial}`],answer:`y=${rate}x+${initial}`,explanation:'傾きが毎分の上昇、切片が最初の温度です。'},
+          {question:`${time}分後を求めるにはxへ何を代入しますか。`,answer:String(time),explanation:`x=${time}を代入します。`}
+        ],
+        explanation:[`$y=${rate}x+${initial}$`,`$x=${time}$ を代入`,`$y=${rate}\\times${time}+${initial}=${answer}$`,`答えは ${answer}`],commonMistake:'毎分の増加分だけでなく、最初の温度も加える。'};
+    }
+  },
+  {
+    id: 'quadratic-word-slope-01', skillId: 'function-geometry', title: '斜面を進む距離と時間の2乗', difficulty: 5, pack: 'quadratic-word',
+    generate() {
+      const a=pick([2,3,4,5]), time=int(2,5), answer=a*time*time;
+      return {prompt:`球が斜面を転がり始めてからx秒間に進む距離をycmとすると、$y=${a}x^2$ の関係があります。${time}秒後までに進む距離は何cmですか。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[a*time,a+time*time],
+        hints:['xには経過時間を代入します。','$x^2$ はxを2回掛ける意味です。'],
+        breakdown:[
+          {question:`$x=${time}$ のとき、$x^2$ はいくつですか。`,answer:String(time*time),explanation:`${time}×${time}=${time*time}です。`},
+          {question:'距離を求める式はどれですか。',options:[`${a}×${time}^2`,`${a}×${time}`,`${a}+${time}^2`],answer:`${a}×${time}^2`,explanation:'y=ax²へ時間を代入します。'}
+        ],
+        explanation:[`$y=${a}x^2$`,`$x=${time}$ を代入`,`$y=${a}\\times${time}^2=${answer}$`,`答えは ${answer}`],commonMistake:'時間をa倍するだけでなく、時間を2乗してからaを掛ける。'};
+    }
+  }
+
+,
+  {
+    id: 'quadratic-word-braking-01', skillId: 'function-geometry', title: '制動距離と速さの2乗', difficulty: 5, pack: 'quadratic-word',
+    generate() {
+      const a=pick([1,2,3]), speed=pick([2,3,4,5,6]), answer=a*speed*speed;
+      return {prompt:`ある模型の車では、速さを$x$m/s、ブレーキをかけてから止まるまでの距離を$y$mとすると、$y=${a}x^2$ の関係があります。速さが${speed}m/sのとき、止まるまでの距離は何mですか。`,answer,unit:'m',evaluate:numericEvaluator(answer),invalidAnswers:[a*speed,a+speed*speed],
+        hints:['速さをxへ代入します。','xは2乗してからaを掛けます。'],
+        breakdown:[{question:`速さが${speed}m/sのとき、xへ代入する数はいくつですか。`,answer:String(speed),explanation:`x=${speed}です。`},{question:'距離を求める式はどれですか。',options:[`${a}×${speed}^2`,`${a}×${speed}`,`${a}+${speed}^2`],answer:`${a}×${speed}^2`,explanation:'y=ax²へ速さを代入します。'}],
+        explanation:[`$y=${a}x^2$`,`$x=${speed}$ を代入`,`$y=${a}\\times${speed}^2=${answer}$`,`答えは ${answer}`],commonMistake:'速さが2倍になると距離は2倍ではなく4倍になる。'};
+    }
+  }
 
 
 ];
@@ -1276,6 +1491,17 @@ export function validateProblemBank(iterations = 300) {
   for (const skillItem of geometrySkills) {
     const count = templates.filter(template => template.skillId === skillItem.id).length;
     if (count < 2) errors.push(`${skillItem.id}: 第3段階前半の教材が${count}件しかありません`);
+  }
+  const wordTemplates = templates.filter(template => template.pack);
+  for (const template of wordTemplates) {
+    const sample = template.generate();
+    if (!Array.isArray(sample.breakdown) || sample.breakdown.length === 0) errors.push(`${template.id}: 文章題に小さくほどく手順がありません`);
+    if (!sample.commonMistake) errors.push(`${template.id}: 文章題に典型誤答の説明がありません`);
+  }
+  const packIds = [...new Set(wordTemplates.map(template => template.pack))];
+  for (const packId of packIds) {
+    const count = wordTemplates.filter(template => template.pack === packId).length;
+    if (count < 3) errors.push(`${packId}: 文章題セットが${count}件しかありません`);
   }
   const templateIds = new Set(templates.map(template => template.id));
   if (templateIds.size !== templates.length) errors.push('問題テンプレートIDが重複しています');
