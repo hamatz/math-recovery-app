@@ -124,7 +124,7 @@ const coordinateSvg = ({ points = [], line = null, lines = [], curve = null, xMi
     for(let i=0;i<=240;i++){
       const x=xMin+(xMax-xMin)*i/240;
       const invalid=curve.type==='inverse' && Math.abs(x)<.12;
-      const y=invalid?NaN:(curve.type==='inverse'?curve.a/x:curve.a*x);
+      const y=invalid?NaN:(curve.type==='inverse'?curve.a/x:curve.type==='quadratic'?curve.a*x*x:curve.a*x);
       if(!invalid && Number.isFinite(y) && y>=yMin-.3 && y<=yMax+.3) current.push(`${current.length?'L':'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`);
       else if(current.length){ segments.push(current.join(' ')); current=[]; }
     }
@@ -213,9 +213,9 @@ export const skills = [
   skill('linear-function-basic', 'functions', '一次関数', '一次関数の基本', '傾き・切片・変域', ['proportion-basic', 'rate-of-change'], 'available'),
   skill('line-equation', 'functions', '一次関数', '直線の式', '1点・2点・平行条件から求める', ['linear-function-basic', 'simultaneous-basic'], 'available'),
   skill('linear-function-word', 'functions', '一次関数', '一次関数の文章題', '料金・水槽・移動をグラフにする', ['line-equation', 'linear-word'], 'available'),
-  skill('quadratic-function-basic', 'functions', '二次関数', '関数 y=ax²', '放物線、変域、変化の割合', ['coordinate-basic', 'square-root-meaning']),
-  skill('function-geometry', 'functions', '関数と図形', '関数と図形', '交点、面積、動点を扱う', ['linear-function-word', 'quadratic-function-basic']),
-  skill('patterns-sequences', 'functions', '規則性', '数列・規則性', 'n番目を式で表す', ['literal-expression', 'linear-function-basic']),
+  skill('quadratic-function-basic', 'functions', '二次関数', '関数 y=ax²', '放物線、変域、変化の割合', ['coordinate-basic', 'square-root-meaning'], 'available'),
+  skill('function-geometry', 'functions', '関数と図形', '関数と図形', '交点、面積、動点を扱う', ['linear-function-word', 'quadratic-function-basic'], 'available'),
+  skill('patterns-sequences', 'functions', '規則性', '数列・規則性', 'n番目を式で表す', ['literal-expression', 'linear-function-basic'], 'available'),
 
   // 第3段階：図形・確率・データ
   skill('angle-basic', 'geometry', '角度', '基本図形と角度', '対頂角、平行線、内角・外角', ['negative-add']),
@@ -953,6 +953,147 @@ export const templates = [
   }
 
 
+  ,{
+    id: 'quadratic-function-value-01', skillId: 'quadratic-function-basic', title: '二次関数の値を求める', difficulty: 2,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x=pick([-4,-3,-2,-1,1,2,3,4]), y=a*x*x;
+      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ で、$x=${x}$ のときの $y$ を求めなさい。<br>${coordinateSvg({curve:{type:'quadratic',a},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:Math.min(-12,a<0?a*25-2:-2),yMax:Math.max(12,a>0?a*25+2:2)})}`, answer:y, evaluate:numericEvaluator(y), invalidAnswers:[String(a*x),String((a*x)**2)],
+        hints:['xを2乗してから、aを掛けます。'], explanation:[`$y=${a}\\times(${x})^2$`,`$y=${a}\\times${x*x}=${y}$`,`答えは ${y}`], commonMistake:'axを2乗するのではなく、xだけを2乗してaを掛ける。' };
+    }
+  },
+  {
+    id: 'quadratic-function-constant-01', skillId: 'quadratic-function-basic', title: '点から比例定数を求める', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x=pick([-3,-2,-1,1,2,3]), y=a*x*x;
+      return { prompt:`関数 $y=ax^2$ のグラフが点 $(${x},${y})$ を通ります。$a$ を求めなさい。<br>${coordinateSvg({curve:{type:'quadratic',a},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:Math.min(-12,a<0?a*25-2:-2),yMax:Math.max(12,a>0?a*25+2:2)})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String(y/x),String(x*x/y)],
+        hints:['$y=ax^2$ に点の座標を代入します。'], explanation:[`$${y}=a\\times(${x})^2$`,`$${y}=${x*x}a$`,`$a=${a}$`,`答えは ${a}`], commonMistake:'aはy÷xではなく、y÷x²。' };
+    }
+  },
+  {
+    id: 'quadratic-function-range-01', skillId: 'quadratic-function-basic', title: '二次関数の変域', difficulty: 4,
+    generate() {
+      const a=pick([1,2,3,-1,-2,-3]), left=pick([-4,-3,-2]), right=pick([2,3,4]);
+      const vals=[a*left*left,0,a*right*right]; const min=Math.min(...vals), max=Math.max(...vals); const answer=`${min}<=y<=${max}`;
+      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ で、$${left}\\le x\\le ${right}$ のときの $y$ の変域を答えなさい。<br><span class="small-note">例：0&lt;=y&lt;=8</span><br>${coordinateSvg({curve:{type:'quadratic',a},xMin:-5,xMax:5,yMin:Math.min(-12,min-2),yMax:Math.max(12,max+2)})}`, answer, evaluate:input=>compactMath(input).replace(/≤/g,'<=').replace(/y/g,'y')===compactMath(answer), invalidAnswers:[`${Math.min(a*left*left,a*right*right)}<=y<=${Math.max(a*left*left,a*right*right)}`,`${left}<=y<=${right}`],
+        hints:['区間に0が含まれるため、頂点x=0も確認します。','左右の端と頂点でyの値を比べます。'], explanation:[`$x=${left},0,${right}$ でのyは、それぞれ ${a*left*left},0,${a*right*right}`,`最小値は ${min}、最大値は ${max}`,`答えは ${answer}`], commonMistake:'xの端だけでなく、区間内の頂点x=0も確認する。' };
+    }
+  },
+  {
+    id: 'quadratic-function-rate-01', skillId: 'quadratic-function-basic', title: '二次関数の変化の割合', difficulty: 4,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x1=int(-4,1), x2=x1+int(1,4), y1=a*x1*x1, y2=a*x2*x2, rate=a*(x1+x2);
+      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ で、$x$ が ${x1} から ${x2} まで増加するときの変化の割合を求めなさい。`, answer:rate, evaluate:numericEvaluator(rate), invalidAnswers:[String(a*(x2-x1)),String((y2-y1)/(x2+x1||1))],
+        hints:['一次関数と同じく、yの増加量÷xの増加量です。',`$x=${x1}$ と $x=${x2}$ のyをそれぞれ求めます。`], explanation:[`$x=${x1}$ のとき $y=${y1}$、$x=${x2}$ のとき $y=${y2}$`,`$\\frac{${y2}-${y1}}{${x2}-${x1}}=${rate}$`,`答えは ${rate}`], commonMistake:'二次関数でも変化の割合の定義は同じ。aだけを答えない。' };
+    }
+  },
+  {
+    id: 'function-intersection-01', skillId: 'function-geometry', title: '放物線と直線の交点', difficulty: 5,
+    generate() {
+      const r1=pick([-3,-2,-1]), r2=pick([1,2,3]), a=1, m=r1+r2, b=-r1*r2; const y1=r1*r1, y2=r2*r2; const answer=`${r1},${r2}`;
+      return { prompt:`放物線 $y=x^2$ と直線 $y=${m===1?'':m===-1?'-':m}x${b>=0?`+${b}`:b}$ の交点のx座標をすべて求めなさい。<br>${coordinateSvg({curve:{type:'quadratic',a:1},line:{a:m,b},points:[{x:r1,y:y1,label:'A'},{x:r2,y:y2,label:'B'}],xMin:-5,xMax:5,yMin:-4,yMax:14})}<span class="small-note">例：-2,3</span>`, answer, evaluate:unorderedPairEvaluator(r1,r2), invalidAnswers:[`${y1},${y2}`,`${r1}`],
+        hints:['交点では2つの式のyが等しくなります。','$x^2=mx+b$ として二次方程式を解きます。'], explanation:[`$x^2=${m}x${b>=0?`+${b}`:b}$`,`$x^2-${m}x${-b>=0?`+${-b}`:-b}=0$`,`$(x-${r1})(x-${r2})=0$`,`答えは ${answer}`], commonMistake:'交点のy座標ではなく、問われているx座標を答える。' };
+    }
+  },
+  {
+    id: 'coordinate-triangle-area-01', skillId: 'function-geometry', title: '座標上の三角形の面積', difficulty: 4,
+    generate() {
+      const base=pick([2,3,4,5,6]), height=pick([2,3,4,5,6]), x0=int(-3,1), y0=int(-3,1), area=base*height/2;
+      const points=[{x:x0,y:y0,label:'A'},{x:x0+base,y:y0,label:'B'},{x:x0,y:y0+height,label:'C'}];
+      return { prompt:`座標平面上の3点 A$(${x0},${y0})$、B$(${x0+base},${y0})$、C$(${x0},${y0+height})$ を頂点とする三角形ABCの面積を求めなさい。<br>${coordinateSvg({points,xMin:-5,xMax:8,yMin:-5,yMax:8})}`, answer:area, evaluate:numericEvaluator(area), invalidAnswers:[String(base*height),String(base+height)],
+        hints:['ABは水平、ACは垂直なので直角三角形です。','底辺×高さ÷2を使います。'], explanation:[`底辺ABは ${base}、高さACは ${height}`,`$${base}\\times${height}\\div2=${area}$`,`答えは ${area}`], commonMistake:'長方形の面積のままにせず、三角形なので2で割る。' };
+    }
+  },
+  {
+    id: 'quadratic-word-square-01', skillId: 'function-geometry', title: '正方形の面積の変化', difficulty: 4, pack:'quadratic-word',
+    generate() {
+      const start=pick([1,2,3]), t=pick([2,3,4,5]), side=start+t, area=side*side; const answer=`y=(x+${start})^2`;
+      return { prompt:`一辺が最初${start}cmの正方形があります。一辺を毎回1cmずつ長くするとします。長くした量を$x$cm、面積を$y$cm²として、$y$を$x$の式で表しなさい。`, answer, evaluate:exactExpressionEvaluator(answer,`(x+${start})^2`,`y=x^2+${2*start}x+${start*start}`), invalidAnswers:[`y=x^2+${start}`,`y=${start}x^2`],
+        hints:['変化後の一辺の長さを最初に表します。','一辺はx+最初の長さ、面積はその2乗です。'], breakdown:[{question:'x cm長くした後の一辺はどれですか。',options:[`x+${start} cm`,`x cm`,`${start}x cm`],answer:`x+${start} cm`,explanation:'最初の長さに、増やした長さxを足します。'}], explanation:[`一辺は $x+${start}$ cm`,`面積は $y=(x+${start})^2$`,`例えばx=${t}なら面積は ${area}cm²`,`答えは ${answer}`], commonMistake:'面積は辺の長さを2倍するのではなく、2乗する。' };
+    }
+  },
+  {
+    id: 'pattern-arithmetic-01', skillId: 'patterns-sequences', title: '一定ずつ増える数列', difficulty: 3,
+    generate() {
+      const first=int(-5,8), d=pick([2,3,4,5]), n=pick([8,10,12,15]), value=first+(n-1)*d;
+      const terms=Array.from({length:5},(_,i)=>first+i*d);
+      return { prompt:`数列 ${terms.join(', ')}, … の第${n}項を求めなさい。`, answer:value, evaluate:numericEvaluator(value), invalidAnswers:[String(first+n*d),String(first+(n-2)*d)],
+        hints:['第1項から第n項まで、増える回数はn-1回です。'], explanation:[`初項は ${first}、公差は ${d}`,`第${n}項は $${first}+(${n}-1)\\times${d}$`,`答えは ${value}`], commonMistake:'公差をn回ではなく、n-1回足す。' };
+    }
+  },
+  {
+    id: 'pattern-figures-01', skillId: 'patterns-sequences', title: '図形の並びを式にする', difficulty: 4,
+    generate() {
+      const add=pick([2,3,4]), first=pick([3,4,5]), n=pick([10,12,15]), value=first+(n-1)*add; const answer=`${add}n${first-add>=0?`+${first-add}`:first-add}`;
+      return { prompt:`ある図形を1個並べたとき棒を${first}本使い、図形を1個増やすごとに棒が${add}本ずつ増えます。図形を$n$個並べるときの棒の本数を、$n$の式で表しなさい。<br><span class="small-note">例：3n+1</span>`, answer, evaluate:exactExpressionEvaluator(answer,answer.replace(/^1n/,'n')), invalidAnswers:[`${first}n+${add}`,`${add}n+${first}`],
+        hints:['最初の1個に必要な本数と、追加分を分けます。','増える回数はn-1回です。'], explanation:[`棒の本数は $${first}+(${n===n?'n':''}-1)\\times${add}$`,`整理すると $${add}n${first-add>=0?`+${first-add}`:first-add}$`,`答えは ${answer}`], commonMistake:'最初の本数と1個ごとの増加本数を逆にしない。' };
+    }
+  }
+
+,
+  {
+    id: 'coordinate-difference-01', skillId: 'coordinate-basic', title: '2点の横と縦の差', difficulty: 2,
+    generate() {
+      const x1=int(-5,1), y1=int(-5,1), dx=int(2,7), dy=int(2,7), x2=x1+dx, y2=y1+dy; const answer=`${dx},${dy}`;
+      return { prompt:`2点 A$(${x1},${y1})$、B$(${x2},${y2})$ について、横方向の差、縦方向の差をこの順に答えなさい。<br>${coordinateSvg({points:[{x:x1,y:y1,label:'A'},{x:x2,y:y2,label:'B'}],xMin:-6,xMax:8,yMin:-6,yMax:8})}<span class="small-note">例：3,5</span>`, answer, evaluate:pairEvaluator(dx,dy), invalidAnswers:[`${dy},${dx}`,`${x2},${y2}`], hints:['横方向はx座標の差、縦方向はy座標の差です。'], explanation:[`横方向は $${x2}-(${x1})=${dx}$`,`縦方向は $${y2}-(${y1})=${dy}$`,`答えは ${answer}`], commonMistake:'点の座標そのものではなく、対応する座標どうしの差を求める。' };
+    }
+  },
+  {
+    id: 'proportion-graph-read-01', skillId: 'proportion-basic', title: '比例のグラフから式を読む', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x=pick([-3,-2,-1,1,2,3]), y=a*x, answer=linearFunctionText(a,0);
+      return { prompt:`次の比例のグラフの式を答えなさい。<br>${coordinateSvg({line:{a,b:0},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:-10,yMax:10})}`, answer, evaluate:linearFunctionEvaluator(a,0), invalidAnswers:[linearFunctionText(1/a,0),linearFunctionText(a,y)], hints:['比例のグラフは原点を通ります。','原点以外の点で y÷x を計算します。'], explanation:[`点Pより $a=${y}\\div(${x})=${a}$`,`比例なので切片は0`,`答えは ${answer}`], commonMistake:'傾きはx÷yではなくy÷x。比例の式に定数項は付かない。' };
+    }
+  },
+  {
+    id: 'inverse-table-01', skillId: 'inverse-proportion', title: '表から反比例の式を作る', difficulty: 3,
+    generate() {
+      const a=pick([12,18,24,30,-12,-18,-24]), xs=pick([[1,2,3,6],[1,2,4,8],[-1,-2,-3,-6]]), ys=xs.map(x=>a/x), answer=`y=${a}/x`;
+      return { prompt:`次の表で、$y$ は $x$ に反比例します。式を答えなさい。<br>${tableHtml(xs,ys)}<span class="small-note">例：y=12/x</span>`, answer, evaluate:exactExpressionEvaluator(answer,`y=\\frac{${a}}{x}`,`${a}/x`), invalidAnswers:[`y=${ys[0]/xs[0]}x`,`y=${a}x`], hints:['反比例ではxとyの積が一定です。'], explanation:[`$x\\times y=${xs[0]}\\times(${ys[0]})=${a}$`,`したがって $y=\\frac{${a}}{x}$`,`答えは ${answer}`], commonMistake:'反比例定数はy÷xではなく、x×y。' };
+    }
+  },
+  {
+    id: 'rate-graph-01', skillId: 'rate-of-change', title: 'グラフから変化の割合を求める', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-3,3), x1=pick([-3,-2,-1]), x2=pick([1,2,3]), y1=a*x1+b, y2=a*x2+b;
+      return { prompt:`直線上の2点 A$(${x1},${y1})$、B$(${x2},${y2})$ から、変化の割合を求めなさい。<br>${coordinateSvg({line:{a,b},points:[{x:x1,y:y1,label:'A'},{x:x2,y:y2,label:'B'}],xMin:-5,xMax:5,yMin:-10,yMax:10})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String((x2-x1)/(y2-y1)),String(y2-y1)], hints:['yの増加量をxの増加量で割ります。'], explanation:[`yの増加量は $${y2}-(${y1})=${y2-y1}$`,`xの増加量は $${x2}-(${x1})=${x2-x1}$`,`$(${y2-y1})\\div(${x2-x1})=${a}$`,`答えは ${a}`], commonMistake:'上下の変化を左右の変化で割る。分子と分母を逆にしない。' };
+    }
+  },
+  {
+    id: 'linear-table-equation-01', skillId: 'linear-function-basic', title: '表から一次関数の式を求める', difficulty: 4,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-5,5), xs=[-1,0,1,2], ys=xs.map(x=>a*x+b), answer=linearFunctionText(a,b);
+      return { prompt:`次の表から一次関数の式を求めなさい。<br>${tableHtml(xs,ys)}`, answer, evaluate:linearFunctionEvaluator(a,b), invalidAnswers:[linearFunctionText(b,a),linearFunctionText(a,0)], hints:['xが1増えたときのyの増加量が傾きです。','x=0のときのyが切片です。'], explanation:[`傾きは ${a}`,`$x=0$ のとき $y=${b}$ なので切片は ${b}`,`答えは ${answer}`], commonMistake:'表のx=0の列を探すと切片を直接読める。' };
+    }
+  },
+  {
+    id: 'linear-range-01', skillId: 'linear-function-basic', title: '一次関数の変域', difficulty: 4,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-4,4), left=int(-4,-1), right=int(1,4), y1=a*left+b, y2=a*right+b, min=Math.min(y1,y2), max=Math.max(y1,y2), answer=`${min}<=y<=${max}`;
+      return { prompt:`一次関数 $${linearFunctionText(a,b)}$ で、$${left}\le x\le ${right}$ のときの $y$ の変域を答えなさい。<br><span class="small-note">例：-2&lt;=y&lt;=7</span>`, answer, evaluate:input=>compactMath(input).replace(/≤/g,'<=')===compactMath(answer), invalidAnswers:[`${y1}<=y<=${y2}`,`${left}<=y<=${right}`], hints:['区間の両端でyを求めます。','傾きが負なら、xが増えるほどyは減ります。'], explanation:[`$x=${left}$ のとき $y=${y1}$、$x=${right}$ のとき $y=${y2}$`,`小さい方は ${min}、大きい方は ${max}`,`答えは ${answer}`], commonMistake:'傾きが負の場合も、小さい値から順に変域を書く。' };
+    }
+  },
+  {
+    id: 'line-intersection-01', skillId: 'line-equation', title: '2直線の交点', difficulty: 5,
+    generate() {
+      const x=int(-3,4), y=int(-4,6), a1=pick([-3,-2,-1,1,2,3]), a2=pick([-3,-2,-1,1,2,3].filter(v=>v!==a1)), b1=y-a1*x, b2=y-a2*x, answer=`${x},${y}`;
+      return { prompt:`2直線 $${linearFunctionText(a1,b1)}$ と $${linearFunctionText(a2,b2)}$ の交点を答えなさい。<br>${coordinateSvg({lines:[{a:a1,b:b1},{a:a2,b:b2}],points:[{x,y,label:'P'}],xMin:-6,xMax:6,yMin:-10,yMax:10})}<span class="small-note">例：2,3</span>`, answer, evaluate:coordinateEvaluator(x,y), invalidAnswers:[`${y},${x}`,`${x}`], hints:['交点では、2つの式のyの値が等しくなります。','2式を連立方程式として解きます。'], explanation:[`$${linearFunctionText(a1,b1).slice(2)}=${linearFunctionText(a2,b2).slice(2)}$ とおく`,`解くと $x=${x}$`,`代入して $y=${y}$`,`答えは ${answer}`], commonMistake:'x座標だけで終わらず、式へ代入してy座標も求める。' };
+    }
+  },
+  {
+    id: 'quadratic-graph-feature-01', skillId: 'quadratic-function-basic', title: '放物線の開く向き', difficulty: 2,
+    generate() {
+      const a=pick([-4,-3,-2,-1,1,2,3,4]), answer=a>0?'上':'下';
+      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ のグラフは、上と下のどちらに開きますか。<br>${coordinateSvg({curve:{type:'quadratic',a},xMin:-5,xMax:5,yMin:-15,yMax:15})}<span class="small-note">「上」または「下」</span>`, answer, evaluate:input=>String(input).trim()===answer, invalidAnswers:[answer==='上'?'下':'上'], hints:['比例定数aの符号を見ます。'], explanation:[`$a=${a}$ は${a>0?'正':'負'}の数`,`したがって${answer}に開く`,`答えは ${answer}`], commonMistake:'aの絶対値は開き方の細さ、符号は開く向きを表す。' };
+    }
+  },
+  {
+    id: 'pattern-table-01', skillId: 'patterns-sequences', title: '表からnの式を作る', difficulty: 4,
+    generate() {
+      const a=pick([2,3,4,5]), b=int(-3,6), ns=[1,2,3,4], vals=ns.map(n=>a*n+b), answer=`${a}n${b>=0?`+${b}`:b}`;
+      return { prompt:`次の表で、番号を$n$、個数を$y$とします。$y$を$n$の式で表しなさい。<br>${tableHtml(ns,vals)}<span class="small-note">例：3n+1</span>`, answer, evaluate:exactExpressionEvaluator(answer,`y=${answer}`), invalidAnswers:[`${b}n+${a}`,`${a}n`], hints:['nが1増えるとき、yがいくつ増えるかを見ます。','n=0まで戻した値が定数項です。'], explanation:[`1増えるごとに ${a} 増えるので、nの係数は ${a}`,`$n=1$ のとき ${a}+b=${vals[0]}$ より定数項は ${b}`,`答えは ${answer}`], commonMistake:'最初の表の値をそのまま定数項にしない。増え方と開始位置を分ける。' };
+    }
+  }
+
 
 ];
 
@@ -971,6 +1112,11 @@ export function validateProblemBank(iterations = 300) {
       if (!skillIds.has(prerequisite)) errors.push(`${skillItem.id}: 存在しない前提技能 ${prerequisite}`);
       if (prerequisite === skillItem.id) errors.push(`${skillItem.id}: 自分自身を前提技能にしています`);
     }
+  }
+  const functionSkills = skills.filter(skillItem => skillItem.stage === 'functions' && skillItem.status === 'available');
+  for (const skillItem of functionSkills) {
+    const count = templates.filter(template => template.skillId === skillItem.id).length;
+    if (count < 2) errors.push(`${skillItem.id}: 第2段階の教材が${count}件しかありません`);
   }
   const templateIds = new Set(templates.map(template => template.id));
   if (templateIds.size !== templates.length) errors.push('問題テンプレートIDが重複しています');

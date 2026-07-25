@@ -112,7 +112,7 @@ function renderHome() {
       <button id="start-session" class="primary-button wide" type="button">${doneToday ? '次の' : '最初の'}${num(3)}問を始める</button>
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
     </section>
-    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さ、代金と個数、割合に加え、料金・水槽・2人の移動を一次関数へ結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
+    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さ、割合、一次関数に加え、正方形の面積変化を二次関数へ結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
   document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
@@ -312,6 +312,12 @@ function renderWordProblems() {
       label: '一次関数の文章題',
       title: '変わらない量と、増え方を見つける',
       description: '基本料金、水槽の水量、2人の移動とグラフの交点を扱います。'
+    },
+    {
+      id: 'quadratic-word',
+      label: '二次関数の文章題',
+      title: '長さの変化を、面積の変化へつなぐ',
+      description: '正方形の一辺と面積の関係を、y=ax²につながる形で扱います。'
     }
   ];
   app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">文章を一度に理解しなくても大丈夫です。「何を求めるか」「どの量が同じか」「足すのか引くのか」を順番に見つけます。</p></section>
