@@ -7,7 +7,7 @@ const initialState = () => ({
     examDate: null,
     onboardingCompleted: false
   },
-  reviewProgress: { stage1: {}, stage2: {} },
+  reviewProgress: { stage1: {}, stage2: {}, stage3: {} },
   attempts: [],
   mastery: {},
   sessions: [],
@@ -25,7 +25,7 @@ function migrate(parsed) {
     attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
     sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
     mastery: parsed.mastery && typeof parsed.mastery === 'object' ? parsed.mastery : {},
-    reviewProgress: { stage1: {}, stage2: {}, ...(parsed.reviewProgress || {}), stage1: { ...((parsed.reviewProgress || {}).stage1 || {}) }, stage2: { ...((parsed.reviewProgress || {}).stage2 || {}) } }
+    reviewProgress: { stage1: {}, stage2: {}, stage3: {}, ...(parsed.reviewProgress || {}), stage1: { ...((parsed.reviewProgress || {}).stage1 || {}) }, stage2: { ...((parsed.reviewProgress || {}).stage2 || {}) }, stage3: { ...((parsed.reviewProgress || {}).stage3 || {}) } }
   };
 }
 

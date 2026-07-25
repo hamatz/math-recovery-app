@@ -191,6 +191,27 @@ const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], 
   return `<div class="geometry-wrap"><svg class="geometry-diagram" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="図形問題の図"><defs><marker id="geo-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="geometry-arrow"/></marker></defs><rect class="geometry-bg" x="8" y="8" width="${vw-16}" height="${vh-16}" rx="18"/>${circleMarkup}${segmentMarkup}${rayMarkup}${arcMarkup}${rightMarkup}${markMarkup}${parallelMarkup}${pointMarkup}</svg></div>`;
 };
 
+
+const dataListHtml = values => `<div class="data-list" aria-label="データ一覧">${values.map(value => `<span>${value}</span>`).join('')}</div>`;
+
+const histogramSvg = ({ labels, values, title = '度数分布' }) => {
+  const width=520,height=320,padL=54,padR=24,padT=42,padB=54;
+  const max=Math.max(...values,1), plotW=width-padL-padR, plotH=height-padT-padB;
+  const barW=plotW/values.length;
+  const grid=[];
+  const step=max<=6?1:Math.ceil(max/5);
+  for(let y=0;y<=max;y+=step){const py=padT+plotH-(y/max)*plotH;grid.push(`<line class="data-grid" x1="${padL}" y1="${py}" x2="${width-padR}" y2="${py}"/><text class="data-tick" x="${padL-10}" y="${py+5}" text-anchor="end">${y}</text>`)}
+  const bars=values.map((v,i)=>{const h=v/max*plotH,x=padL+i*barW+5,y=padT+plotH-h;return `<rect class="data-bar" x="${x}" y="${y}" width="${Math.max(8,barW-10)}" height="${h}" rx="5"/><text class="data-value" x="${x+(barW-10)/2}" y="${y-8}" text-anchor="middle">${v}</text><text class="data-label" x="${padL+i*barW+barW/2}" y="${height-padB+24}" text-anchor="middle">${labels[i]}</text>`}).join('');
+  return `<div class="data-chart-wrap"><svg class="data-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}"><rect class="data-chart-bg" x="8" y="8" width="${width-16}" height="${height-16}" rx="18"/><text class="data-chart-title" x="${width/2}" y="28" text-anchor="middle">${title}</text>${grid.join('')}<line class="data-axis" x1="${padL}" y1="${padT+plotH}" x2="${width-padR}" y2="${padT+plotH}"/>${bars}</svg></div>`;
+};
+
+const boxplotSvg = ({ a, b, min=0, max=20 }) => {
+  const width=520,height=250,pad=58,scale=x=>pad+(x-min)*(width-pad*2)/(max-min);
+  const draw=(d,y,label)=>`<text class="data-label" x="18" y="${y+5}">${label}</text><line class="box-whisker" x1="${scale(d.min)}" y1="${y}" x2="${scale(d.max)}" y2="${y}"/><line class="box-cap" x1="${scale(d.min)}" y1="${y-14}" x2="${scale(d.min)}" y2="${y+14}"/><line class="box-cap" x1="${scale(d.max)}" y1="${y-14}" x2="${scale(d.max)}" y2="${y+14}"/><rect class="box-body" x="${scale(d.q1)}" y="${y-22}" width="${scale(d.q3)-scale(d.q1)}" height="44" rx="5"/><line class="box-median" x1="${scale(d.med)}" y1="${y-22}" x2="${scale(d.med)}" y2="${y+22}"/>`;
+  const ticks=[];for(let x=min;x<=max;x+=2){ticks.push(`<line class="data-grid" x1="${scale(x)}" y1="42" x2="${scale(x)}" y2="${height-42}"/><text class="data-tick" x="${scale(x)}" y="${height-20}" text-anchor="middle">${x}</text>`)}
+  return `<div class="data-chart-wrap"><svg class="data-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="2つの箱ひげ図"><rect class="data-chart-bg" x="8" y="8" width="${width-16}" height="${height-16}" rx="18"/>${ticks.join('')}${draw(a,88,'A')}${draw(b,158,'B')}</svg></div>`;
+};
+
 export const roadmapStages = [
   { id: 'bridge', order: 0, title: '第0段階　算数から中学数学への橋渡し', description: '分数・割合・比・単位など、応用問題の前で止まりやすい土台を確認します。' },
   { id: 'calculation', order: 1, title: '第1段階　計算と方程式', description: '文字式、方程式、平方根、展開・因数分解を段階的に積み上げます。' },
@@ -276,11 +297,11 @@ export const skills = [
   skill('similarity-basic', 'geometry', '相似', '相似条件と相似比', '対応、線分比、面積比', ['proof-foundation', 'ratio-basic'], 'available'),
   skill('circle-basic', 'geometry', '円', '円周角と接線', '中心角、円周角、接線の性質', ['angle-basic', 'proof-foundation'], 'available'),
   skill('pythagorean-basic', 'geometry', '三平方', '三平方の定理', '平面・空間・座標の長さ', ['square-root-calc', 'area-volume'], 'available'),
-  skill('counting-basic', 'geometry', '場合の数', '場合の数', '樹形図・表で重複なく数える', ['whole-four-operations']),
-  skill('probability-basic', 'geometry', '確率', '確率の基本', '起こりうる場合と目的の場合を数える', ['counting-basic', 'fraction-four-operations']),
-  skill('data-summary', 'geometry', '資料の活用', '代表値と度数分布', '平均・中央値・最頻値・ヒストグラム', ['average-basic', 'decimal-four-operations']),
-  skill('boxplot-data', 'geometry', '資料の活用', '箱ひげ図と四分位範囲', '分布の広がりを比較する', ['data-summary']),
-  skill('sampling-basic', 'geometry', '標本調査', '標本調査', '無作為抽出と全体の推定', ['percentage-basic', 'data-summary'])
+  skill('counting-basic', 'geometry', '場合の数', '場合の数', '樹形図・表で重複なく数える', ['whole-four-operations'], 'available'),
+  skill('probability-basic', 'geometry', '確率', '確率の基本', '起こりうる場合と目的の場合を数える', ['counting-basic', 'fraction-four-operations'], 'available'),
+  skill('data-summary', 'geometry', '資料の活用', '代表値と度数分布', '平均・中央値・最頻値・ヒストグラム', ['average-basic', 'decimal-four-operations'], 'available'),
+  skill('boxplot-data', 'geometry', '資料の活用', '箱ひげ図と四分位範囲', '分布の広がりを比較する', ['data-summary'], 'available'),
+  skill('sampling-basic', 'geometry', '標本調査', '標本調査', '無作為抽出と全体の推定', ['percentage-basic', 'data-summary'], 'available')
 ];
 
 export const templates = [
@@ -1565,6 +1586,113 @@ export const templates = [
     }
   }
 
+  ,{
+    id:'counting-outfits-01', skillId:'counting-basic', title:'組み合わせを積で数える', difficulty:1,
+    generate(){
+      const tops=int(2,5), bottoms=int(2,4), answer=tops*bottoms;
+      return {prompt:`上着が${tops}種類、ズボンが${bottoms}種類あります。上着とズボンを1つずつ選ぶ組み合わせは何通りですか。`,answer,evaluate:numericEvaluator(answer),invalidAnswers:[tops+bottoms,answer-1],hints:['上着1種類ごとに、ズボンをすべて組み合わせられます。'],explanation:[`$${tops}\\times${bottoms}=${answer}$`,`答えは ${answer}`],commonMistake:'種類数を足すのではなく、段階ごとの選び方を掛ける。'};
+    }
+  },
+  {
+    id:'counting-coins-tree-01', skillId:'counting-basic', title:'樹形図で数える', difficulty:1,
+    generate(){
+      const n=pick([2,3]), answer=2**n;
+      const labels=n===2?['表・表','表・裏','裏・表','裏・裏']:['表表表','表表裏','表裏表','表裏裏','裏表表','裏表裏','裏裏表','裏裏裏'];
+      return {prompt:`硬貨を${n}回投げます。表・裏の出方は全部で何通りありますか。${dataListHtml(labels)}`,answer,evaluate:numericEvaluator(answer),invalidAnswers:[n*2,n+2],hints:['1回ごとに表・裏の2通りに枝分かれします。'],explanation:[`$2^{${n}}=${answer}$`,`答えは ${answer}`],commonMistake:'結果の順序を区別し、枝分かれを漏れなく数える。'};
+    }
+  },
+  {
+    id:'counting-two-dice-01', skillId:'counting-basic', title:'2つのさいころの場合の数', difficulty:2,
+    generate(){
+      const choices=[{id:'A',label:'12通り'},{id:'B',label:'21通り'},{id:'C',label:'36通り'},{id:'D',label:'6通り'}];
+      return {prompt:'区別できる2つのさいころを同時に投げます。出方は全部で何通りありますか。',choices,answer:'C',evaluate:choiceEvaluator(['C']),invalidAnswers:['A','B','D'],hints:['1つ目の6通りそれぞれに、2つ目の6通りがあります。'],explanation:['$6\\times6=36$','答えは C'],commonMistake:'和の種類ではなく、順序を区別した出方を数える。'};
+    }
+  },
+  {
+    id:'probability-die-01', skillId:'probability-basic', title:'さいころの確率', difficulty:1,
+    generate(){
+      const type=pick(['even','large']); const fav=3, total=6;
+      const label=type==='even'?'偶数の目が出る':'4以上の目が出る';
+      return {prompt:`1個のさいころを投げるとき、${label}確率を求めなさい。<br><span class="small-note">分数で入力（例：1/2）</span>`,answer:'1/2',evaluate:rationalEvaluator(1,2),invalidAnswers:['3/5','1/3','3'],hints:['起こりうる6通りは同様に確からしいです。条件に合う目を数えます。'],explanation:[`条件に合うのは${fav}通り、全部で${total}通り`,`$\\frac{${fav}}{${total}}=\\frac12$`,'答えは 1/2'],commonMistake:'条件に合う数だけでなく、全体の場合の数で割る。'};
+    }
+  },
+  {
+    id:'probability-two-coins-01', skillId:'probability-basic', title:'硬貨2枚の確率', difficulty:2,
+    generate(){
+      return {prompt:`2枚の硬貨を同時に投げるとき、1枚だけ表になる確率を求めなさい。${dataListHtml(['表・表','表・裏','裏・表','裏・裏'])}`,answer:'1/2',evaluate:rationalEvaluator(1,2),invalidAnswers:['1/4','2/3','1'],hints:['「表・裏」と「裏・表」は別の出方です。'],explanation:['1枚だけ表は「表・裏」「裏・表」の2通り','全部は4通り','$\\frac24=\\frac12$','答えは 1/2'],commonMistake:'順序を区別した4通りから、条件に合う2通りを数える。'};
+    }
+  },
+  {
+    id:'probability-two-dice-sum-01', skillId:'probability-basic', title:'2つのさいころの和', difficulty:3,
+    generate(){
+      const target=pick([5,7,9]); const fav=target===5?4:target===7?6:4; const g=gcd(fav,36), ans=fractionText(fav,36);
+      return {prompt:`区別できる2つのさいころを投げるとき、出た目の和が${target}になる確率を求めなさい。`,answer:ans,evaluate:rationalEvaluator(fav,36),invalidAnswers:[`${fav}/11`,`${fav}/12`,String(fav)],hints:['出方の全体は36通りです。和が目標になる順序つきの組を数えます。'],explanation:[`和が${target}になる出方は${fav}通り`,`$\\frac{${fav}}{36}=${ans}$`,`答えは ${ans}`],commonMistake:'和の種類は11個でも、それぞれが同じ確率ではない。全36通りを分母にする。'};
+    }
+  },
+  {
+    id:'data-median-01', skillId:'data-summary', title:'中央値', difficulty:1,
+    generate(){
+      const values=Array.from({length:7},()=>int(2,18)).sort((a,b)=>a-b), answer=values[3];
+      return {prompt:`次のデータの中央値を求めなさい。${dataListHtml(values)}`,answer,evaluate:numericEvaluator(answer),invalidAnswers:[values.reduce((a,b)=>a+b,0)/7,values[0],values[6]],hints:['小さい順に並んでいるので、中央の4番目を見ます。'],explanation:[`7個の中央は4番目`,`中央値は ${answer}`],commonMistake:'中央値は平均ではなく、並べたときの中央の値。'};
+    }
+  },
+  {
+    id:'data-mode-01', skillId:'data-summary', title:'最頻値', difficulty:1,
+    generate(){
+      const mode=int(3,12), others=[mode-2,mode-1,mode+1,mode+2].filter(v=>v>0), values=[mode,mode,mode,...others].sort((a,b)=>a-b);
+      return {prompt:`次のデータの最頻値を求めなさい。${dataListHtml(values)}`,answer:mode,evaluate:numericEvaluator(mode),invalidAnswers:[values[Math.floor(values.length/2)],Math.max(...values)-Math.min(...values)],hints:['最も多く現れる値を探します。'],explanation:[`${mode}が3回で最も多い`,`最頻値は ${mode}`],commonMistake:'最頻値は最大値ではなく、最も多く現れる値。'};
+    }
+  },
+  {
+    id:'data-histogram-01', skillId:'data-summary', title:'ヒストグラムを読む', difficulty:2,
+    generate(){
+      const values=[int(1,4),int(2,6),int(3,7),int(1,5)], labels=['0–9','10–19','20–29','30–39']; const index=int(0,3), answer=values[index];
+      return {prompt:`${histogramSvg({labels,values,title:'得点の度数分布'})}${labels[index]}点の階級に入る人数を答えなさい。`,answer,unit:'人',evaluate:numericEvaluator(answer),invalidAnswers:[index+1,values.reduce((a,b)=>a+b,0)],hints:['横軸で階級を見つけ、その棒の高さを読みます。'],explanation:[`${labels[index]}点の棒の高さは${answer}` ,`答えは ${answer}`],commonMistake:'全体人数ではなく、指定された階級の棒だけを読む。'};
+    }
+  },
+  {
+    id:'boxplot-iqr-01', skillId:'boxplot-data', title:'四分位範囲', difficulty:2,
+    generate(){
+      const q1=int(3,7), iqr=int(4,8), q3=q1+iqr;
+      return {prompt:`あるデータの第1四分位数は${q1}、第3四分位数は${q3}です。四分位範囲を求めなさい。`,answer:iqr,evaluate:numericEvaluator(iqr),invalidAnswers:[q1+q3,q3],hints:['四分位範囲＝第3四分位数−第1四分位数です。'],explanation:[`$${q3}-${q1}=${iqr}$`,`答えは ${iqr}`],commonMistake:'足し算ではなく、箱の右端から左端を引く。'};
+    }
+  },
+  {
+    id:'boxplot-compare-01', skillId:'boxplot-data', title:'箱ひげ図を比較する', difficulty:2,
+    generate(){
+      const a={min:1,q1:4,med:7,q3:10,max:15}, b={min:2,q1:6,med:9,q3:12,max:16};
+      const choices=[{id:'A',label:'中央値はAの方が大きい'},{id:'B',label:'中央値はBの方が大きい'},{id:'C',label:'四分位範囲はAの方が大きい'},{id:'D',label:'最大値はAの方が大きい'}];
+      return {prompt:`${boxplotSvg({a,b})}図から必ず読み取れる正しい記述を1つ選びなさい。`,choices,answer:'B',evaluate:choiceEvaluator(['B']),invalidAnswers:['A','C','D'],hints:['箱の中の太い線が中央値です。'],explanation:['Aの中央値は7、Bの中央値は9','よってBの方が大きい','答えは B'],commonMistake:'箱の端ではなく、箱の中の中央値の線を比較する。'};
+    }
+  },
+  {
+    id:'boxplot-spread-01', skillId:'boxplot-data', title:'分布の広がり', difficulty:3,
+    generate(){
+      const choices=[{id:'A',label:'四分位範囲が大きいほど中央50%の散らばりが大きい'},{id:'B',label:'中央値が大きいほど必ず散らばりも大きい'},{id:'C',label:'箱の長さは平均値を表す'},{id:'D',label:'ひげの長さは人数を表す'}];
+      return {prompt:'箱ひげ図について正しい説明を1つ選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['箱の長さは第1四分位数から第3四分位数までです。'],explanation:['箱の長さは四分位範囲で、中央50%の散らばりを表す','答えは A'],commonMistake:'中央値の大小と散らばりの大小は別の情報。'};
+    }
+  },
+  {
+    id:'sampling-estimate-01', skillId:'sampling-basic', title:'標本から全体を推定する', difficulty:2,
+    generate(){
+      const sample=pick([50,100,200]), rate=pick([20,30,40,60]), population=pick([500,1000,1500]), count=sample*rate/100, answer=population*rate/100;
+      return {prompt:`${population}人の集団から無作為に${sample}人を選んで調べたところ、${count}人がある意見に賛成しました。全体では約何人が賛成すると推定できますか。`,answer,unit:'人',evaluate:numericEvaluator(answer),invalidAnswers:[count,population-count],hints:['まず標本での賛成割合を求め、全体人数に掛けます。'],explanation:[`標本での割合は $${count}\\div${sample}=${rate/100}$`,`$${population}\\times${rate/100}=${answer}$`,`答えは ${answer}`],commonMistake:'標本の人数をそのまま答えず、同じ割合を全体に当てはめる。'};
+    }
+  },
+  {
+    id:'sampling-random-01', skillId:'sampling-basic', title:'無作為抽出', difficulty:1,
+    generate(){
+      const choices=[{id:'A',label:'学校全体の傾向を知るため、全生徒からくじで100人を選ぶ'},{id:'B',label:'学校全体の傾向を知るため、数学部員だけに聞く'},{id:'C',label:'駅の利用者全体を知るため、朝7時の利用者だけに聞く'},{id:'D',label:'市民全体を知るため、自分の家族だけに聞く'}];
+      return {prompt:'母集団を偏りなく調べる標本の選び方として、最も適切なものを選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['母集団の一部だけに偏らず、誰もが選ばれる可能性がある方法を探します。'],explanation:['全生徒からくじで選ぶ方法は、特定の集団に偏りにくい','答えは A'],commonMistake:'集めやすい人だけを選ぶと、母集団を代表しないことがある。'};
+    }
+  },
+  {
+    id:'sampling-survey-01', skillId:'sampling-basic', title:'全数調査と標本調査', difficulty:2,
+    generate(){
+      const choices=[{id:'A',label:'食品工場で製品を壊して強度を調べる'},{id:'B',label:'クラス30人の出欠を確認する'},{id:'C',label:'学級委員を決める投票を数える'},{id:'D',label:'少人数のチーム全員の身長を測る'}];
+      return {prompt:'標本調査が特に適している例を1つ選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['全てを調べると、時間・費用が大きいか、対象を壊してしまうものを考えます。'],explanation:['破壊検査は全製品を調べられないため、一部を標本として調べる','答えは A'],commonMistake:'人数が少なく全員を容易に調べられる場合は、全数調査が適する。'};
+    }
+  }
 
 ];
 
