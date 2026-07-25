@@ -1,5 +1,5 @@
 import { loadState, saveState, clearState, exportState, importState } from './storage.js';
-import { skills, templates, getSkill } from './data/problems.js';
+import { roadmapStages, skills, templates, getSkill } from './data/problems.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
 
 const app = document.querySelector('#app');
@@ -49,7 +49,7 @@ function renderOnboarding() {
     <section class="onboarding-wrap">
       <div class="card onboarding-card">
         <p class="eyebrow">Welcome to Math Steps</p>
-        <h1>目標の日を、<br>ひとつだけ。</h1>
+        <h1>目標の日を、ひとつだけ。</h1>
         <p class="lead">本命校の入試日をもとに、残りの日数に合わせて毎日のおすすめ量を調整します。あとから何度でも変更できます。</p>
         <form id="onboarding-form" class="date-form">
           <label for="exam-date">本命校の入試日</label>
@@ -112,7 +112,7 @@ function renderHome() {
       <button id="start-session" class="primary-button wide" type="button">${doneToday ? '次の' : '最初の'}${num(3)}問を始める</button>
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
     </section>
-    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">追いつきや池の周りの典型問題を、「最初の差」「速さの和・差」「何周分か」に分けて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">速さの文章題を見る</button></section>`;
+    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さ、代金と個数、過不足、割合、食塩水などを、必要な情報と式に分けて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
   document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
@@ -131,9 +131,11 @@ function startSession(continueExisting = false, mode = 'daily') {
     session = { mode, items: [], index: 0, results: [], chunkStart: 0, recordedChunks: 0 };
   }
   session.chunkStart = session.items.length;
-  const nextItems = mode === 'speed-word'
-    ? makeItemsFromTemplates(templates.filter(template => template.pack === 'speed-word'), 3)
-    : chooseSession(state, 3);
+  const nextItems = mode.startsWith('skill:')
+    ? makeItemsFromTemplates(templates.filter(template => template.skillId === mode.slice(6)), 3)
+    : mode.endsWith('-word')
+      ? makeItemsFromTemplates(templates.filter(template => template.pack === mode), 3)
+      : chooseSession(state, 3);
   session.items.push(...nextItems);
   navigate('/practice');
   renderPractice();
@@ -197,7 +199,16 @@ function checkAnswer(event, item) {
     document.querySelector('.button-row').innerHTML = `<button id="next-button" class="primary-button wide" type="button">${chunkFinished ? '今回の結果を見る' : '次の問題へ'}</button>`;
     document.querySelector('#next-button').addEventListener('click', () => { session.index += 1; renderPractice(); });
   } else {
-    feedback.innerHTML = `<div class="feedback incorrect"><strong>まだ大丈夫。どこで迷ったかを一つずつ確認しよう。</strong><br>${esc(item.problem.commonMistake)}</div>`;
+    const skill = getSkill(item.template.skillId);
+    const prerequisites = (skill?.prerequisites || []).map(getSkill).filter(Boolean);
+    const foundation = prerequisites.length
+      ? `<div class="foundation-note"><span>この問題を支える基礎</span><div class="foundation-actions">${prerequisites.map(base => {
+          const hasMaterial = templates.some(template => template.skillId === base.id);
+          return hasMaterial ? `<button class="foundation-button" type="button" data-skill="${esc(base.id)}">${esc(base.title)}を3問練習</button>` : `<strong>${esc(base.title)}</strong>`;
+        }).join('')}</div></div>`
+      : '';
+    feedback.innerHTML = `<div class="feedback incorrect"><strong>まだ大丈夫。どこで迷ったかを一つずつ確認しよう。</strong><br>${esc(item.problem.commonMistake)}${foundation}</div>`;
+    feedback.querySelectorAll('.foundation-button').forEach(button => button.addEventListener('click', () => startSession(false, `skill:${button.dataset.skill}`)));
   }
   typeset();
 }
@@ -277,10 +288,34 @@ function renderSessionEnd() {
 }
 
 function renderWordProblems() {
-  const speedTemplates = templates.filter(template => template.pack === 'speed-word');
-  app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">追いつき・出会い・池の周り。式を覚える前に、「最初の差」「1分で変わる距離」「何周分か」を順番に見つけます。</p></section>
-    <section class="card word-pack-card"><div class="status-row"><span class="pill">速さの文章題</span><span class="small-note">全${num(speedTemplates.length, 'light')}パターン</span></div><h2>止まったら、問題を小さくほどけます</h2><p class="lead">通常の問題文に挑戦し、分からなければ途中の小問に切り替えます。小問を使った正解は練習扱いになり、後日、数字を変えてもう一度出題します。</p><div class="pattern-grid">${speedTemplates.map(t => `<div class="pattern-chip">${esc(t.title)}</div>`).join('')}</div><button id="start-word-pack" class="primary-button wide" type="button">速さの文章題を${num(3)}問やってみる</button></section>`;
-  document.querySelector('#start-word-pack').addEventListener('click', () => startSession(false, 'speed-word'));
+  const packs = [
+    {
+      id: 'speed-word',
+      label: '速さの文章題',
+      title: '進む・追いつく・出会うを図にする',
+      description: '距離・速さ・時間、追いつき、向かい合う出会い、池の周回を扱います。'
+    },
+    {
+      id: 'quantity-word',
+      label: '数量と方程式',
+      title: '個数・過不足・数の関係を式にする',
+      description: '2種類の商品の代金、余る・足りない、連続する整数を扱います。'
+    },
+    {
+      id: 'percentage-word',
+      label: '割合と食塩水',
+      title: '何を100%とするかを見抜く',
+      description: '割引後の代金、もとの定価、食塩の量、水を加えた後の濃度を扱います。'
+    }
+  ];
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">文章を一度に理解しなくても大丈夫です。「何を求めるか」「どの量が同じか」「足すのか引くのか」を順番に見つけます。</p></section>
+    <section class="word-pack-list">${packs.map(pack => {
+      const packTemplates = templates.filter(template => template.pack === pack.id);
+      return `<article class="card word-pack-card"><div class="status-row"><span class="pill">${esc(pack.label)}</span><span class="small-note">全${num(packTemplates.length, 'light')}パターン</span></div><h2>${esc(pack.title)}</h2><p class="lead">${esc(pack.description)}</p><div class="pattern-grid">${packTemplates.map(t => `<div class="pattern-chip">${esc(t.title)}</div>`).join('')}</div><button class="primary-button wide start-word-pack" data-pack="${esc(pack.id)}" type="button">このセットを${num(3)}問やってみる</button></article>`;
+    }).join('')}</section>`;
+  document.querySelectorAll('.start-word-pack').forEach(button => {
+    button.addEventListener('click', () => startSession(false, button.dataset.pack));
+  });
 }
 
 function renderSettings() {
@@ -314,12 +349,27 @@ function renderSettings() {
 }
 
 function renderSkills() {
-  app.innerHTML = `<section class="hero"><p class="eyebrow">Learning map</p><h1>どこまで戻ればよいかを、見えるように。</h1><p class="lead">前提となる技能が安定すると、次の技能が開きます。学年ではなく、実際のつまずきに合わせて進みます。</p></section><section class="skill-list">${skills.map(skill => {
-    const mastery = masteryFor(state, skill.id); const unlocked = isUnlocked(state, skill);
-    const label = !unlocked ? '前提を練習中' : mastery.score >= 70 ? '日を空けても解ける' : mastery.score >= 35 ? '一人で解ける練習中' : mastery.score > 0 ? '解説を見れば解ける' : 'これから';
-    return `<article class="skill-card ${unlocked ? '' : 'locked'}"><div class="skill-head"><div><div class="skill-title">${esc(skill.title)}</div><div class="skill-subtitle">${esc(skill.subtitle)}</div></div><span class="pill ${mastery.score >= 70 ? 'success' : mastery.score > 0 ? 'warning' : ''}">${label}</span></div><div class="mastery-track"><div class="mastery-fill" style="width:${mastery.score}%"></div></div><p class="small-note">定着度 ${num(mastery.score, 'light')} / ${num(100, 'light')}${skill.prerequisites.length ? ` ・ 前提：${skill.prerequisites.map(id => esc(getSkill(id).title)).join('、')}` : ''}</p></article>`;
-  }).join('')}</section>`;
+  const stageSections = roadmapStages.map(stage => {
+    const stageSkills = skills.filter(skill => skill.stage === stage.id);
+    const domains = [...new Set(stageSkills.map(skill => skill.domain))];
+    const availableCount = stageSkills.filter(skill => skill.status === 'available').length;
+    return `<section class="roadmap-stage">
+      <div class="roadmap-stage-head"><div><p class="eyebrow">Learning stage ${num(stage.order, 'light')}</p><h2>${esc(stage.title)}</h2><p>${esc(stage.description)}</p></div><span class="small-note">実装済み ${num(availableCount, 'light')} / ${num(stageSkills.length, 'light')}技能</span></div>
+      ${domains.map(domain => `<div class="roadmap-domain"><h3>${esc(domain)}</h3><div class="skill-list">${stageSkills.filter(skill => skill.domain === domain).map(skill => {
+        const mastery = masteryFor(state, skill.id);
+        const available = skill.status === 'available';
+        const unlocked = available && isUnlocked(state, skill);
+        const label = !available ? '教材準備中' : !unlocked ? '前提を練習中' : mastery.score >= 70 ? '日を空けても解ける' : mastery.score >= 35 ? '一人で解ける練習中' : mastery.score > 0 ? '解説を見れば解ける' : 'これから';
+        const prereqs = skill.prerequisites.map(getSkill).filter(Boolean);
+        const dependents = skills.filter(candidate => candidate.status === 'available' && candidate.prerequisites.includes(skill.id)).slice(0, 3);
+        return `<article class="skill-card ${available ? '' : 'planned'} ${available && !unlocked ? 'locked' : ''}"><div class="skill-head"><div><div class="skill-title">${esc(skill.title)}</div><div class="skill-subtitle">${esc(skill.subtitle)}</div></div><span class="pill ${mastery.score >= 70 ? 'success' : mastery.score > 0 ? 'warning' : ''}">${label}</span></div>${available ? `<div class="mastery-track"><div class="mastery-fill" style="width:${mastery.score}%"></div></div>` : ''}<p class="small-note">${available ? `定着度 ${num(mastery.score, 'light')} / ${num(100, 'light')}` : '今後、基礎問題と診断問題を追加します'}${prereqs.length ? ` ・ 前提：${prereqs.map(base => esc(base.title)).join('、')}` : ''}</p>${dependents.length ? `<div class="supports-row"><span>この先につながる</span>${dependents.map(next => `<em>${esc(next.title)}</em>`).join('')}</div>` : ''}${available && templates.some(template => template.skillId === skill.id) ? `<button class="skill-practice-button secondary-button" type="button" data-skill="${esc(skill.id)}">この基礎を${num(3, 'light')}問練習</button>` : ''}</article>`;
+      }).join('')}</div></div>`).join('')}
+    </section>`;
+  }).join('');
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Learning map</p><h1>応用問題から、戻るべき基礎が分かる。</h1><p class="lead">学校の単元名だけでなく、問題を解くために必要な小さな技能へ分解しました。薄いカードは今後追加する教材で、既存問題も同じ技能マップへ接続されています。</p></section><section class="roadmap-overview card"><strong>学習エンジンの考え方</strong><div><span>基礎技能</span><b>→</b><span>計算・式</span><b>→</b><span>文章題・関数・証明</span></div><p>応用問題で間違えたときは、直接の答えだけでなく、その問題を支える基礎技能を示します。</p></section>${stageSections}`;
+  document.querySelectorAll('.skill-practice-button').forEach(button => button.addEventListener('click', () => startSession(false, `skill:${button.dataset.skill}`)));
 }
+
 
 function renderHistory() {
   const rows = [...state.attempts].reverse().slice(0, 50);
