@@ -49,7 +49,7 @@ function renderOnboarding() {
     <section class="onboarding-wrap">
       <div class="card onboarding-card">
         <p class="eyebrow">Welcome to Math Steps</p>
-        <h1>目標の日を、ひとつだけ。</h1>
+        <h1>目標の日を、<br>ひとつだけ。</h1>
         <p class="lead">本命校の入試日をもとに、残りの日数に合わせて毎日のおすすめ量を調整します。あとから何度でも変更できます。</p>
         <form id="onboarding-form" class="date-form">
           <label for="exam-date">本命校の入試日</label>
