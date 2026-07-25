@@ -80,9 +80,29 @@ const ratioEvaluator = (left, right) => input => {
   return normalized === `${left}:${right}`;
 };
 
+const linearFunctionText = (a, b = 0) => {
+  const xTerm = a === 1 ? 'x' : a === -1 ? '-x' : `${a}x`;
+  if (b === 0) return `y=${xTerm}`;
+  return `y=${xTerm}${b > 0 ? `+${b}` : b}`;
+};
 
+const linearFunctionEvaluator = (a, b = 0) => input => {
+  const value = compactMath(input).replace(/−/g, '-');
+  const accepted = [linearFunctionText(a,b), linearFunctionText(a,b).replace('y=','')];
+  return accepted.map(compactMath).includes(value);
+};
 
-const coordinateSvg = ({ points = [], line = null, curve = null, xMin = -5, xMax = 5, yMin = -5, yMax = 5, labelPoints = true } = {}) => {
+const slopeInterceptEvaluator = (a, b) => input => {
+  const value = String(input).trim().toLowerCase().replace(/\s+/g,'').replace(/[()（）]/g,'').replace(/[，、]/g,',');
+  const labelled = value.match(/a=?([+-]?\d+(?:\.\d+)?),b=?([+-]?\d+(?:\.\d+)?)/);
+  if (labelled) return Number(labelled[1]) === a && Number(labelled[2]) === b;
+  const plain = value.match(/^([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)$/);
+  return Boolean(plain) && Number(plain[1]) === a && Number(plain[2]) === b;
+};
+
+const tableHtml = (xs, ys) => `<div class="math-table"><table><tr><th>x</th>${xs.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>y</th>${ys.map(y=>`<td>${y}</td>`).join('')}</tr></table></div>`;
+
+const coordinateSvg = ({ points = [], line = null, lines = [], curve = null, xMin = -5, xMax = 5, yMin = -5, yMax = 5, labelPoints = true } = {}) => {
   const width = 520, height = 360, pad = 42;
   const sx = x => pad + (x - xMin) * (width - pad * 2) / (xMax - xMin);
   const sy = y => height - pad - (y - yMin) * (height - pad * 2) / (yMax - yMin);
@@ -94,10 +114,11 @@ const coordinateSvg = ({ points = [], line = null, curve = null, xMin = -5, xMax
   for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x += 1) if (x !== 0) labels.push(`<text class="graph-tick" x="${sx(x)}" y="${sy(0)+20}" text-anchor="middle">${x}</text>`);
   for (let y = Math.ceil(yMin/yStep)*yStep; y <= Math.floor(yMax); y += yStep) if (y !== 0) labels.push(`<text class="graph-tick" x="${sx(0)-12}" y="${sy(y)+4}" text-anchor="end">${y}</text>`);
   let path = '';
-  if (line) {
-    const yA=line.a*xMin+line.b, yB=line.a*xMax+line.b;
-    path += `<line class="graph-line" x1="${sx(xMin)}" y1="${sy(yA)}" x2="${sx(xMax)}" y2="${sy(yB)}"/>`;
-  }
+  const allLines = [...lines, ...(line ? [line] : [])];
+  allLines.forEach((item, index) => {
+    const yA=item.a*xMin+item.b, yB=item.a*xMax+item.b;
+    path += `<line class="graph-line ${index ? 'graph-line-secondary' : ''}" x1="${sx(xMin)}" y1="${sy(yA)}" x2="${sx(xMax)}" y2="${sy(yB)}"/>`;
+  });
   if (curve) {
     const segments=[]; let current=[];
     for(let i=0;i<=240;i++){
@@ -111,7 +132,8 @@ const coordinateSvg = ({ points = [], line = null, curve = null, xMin = -5, xMax
     path += segments.map(d=>`<path class="graph-line" d="${d}" fill="none"/>`).join('');
   }
   const dots = points.map((p,i)=>`<g><circle class="graph-point" cx="${sx(p.x)}" cy="${sy(p.y)}" r="6"/>${labelPoints?`<text class="graph-point-label" x="${sx(p.x)+10}" y="${sy(p.y)-10}">${p.label||String.fromCharCode(65+i)}</text>`:''}</g>`).join('');
-  return `<div class="graph-wrap"><svg class="coordinate-graph" viewBox="0 0 ${width} ${height}" role="img" aria-label="座標平面"><rect class="graph-bg" x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/>${grid.join('')}<line class="graph-axis" x1="${pad}" y1="${sy(0)}" x2="${width-pad}" y2="${sy(0)}"/><line class="graph-axis" x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${height-pad}"/><text class="graph-axis-label" x="${width-pad+10}" y="${sy(0)+5}">x</text><text class="graph-axis-label" x="${sx(0)+8}" y="${pad-10}">y</text>${labels.join('')}${path}${dots}</svg></div>`;
+  const clipId = `plot-${Math.random().toString(36).slice(2)}`;
+  return `<div class="graph-wrap"><svg class="coordinate-graph" viewBox="0 0 ${width} ${height}" role="img" aria-label="座標平面"><defs><clipPath id="${clipId}"><rect x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/></clipPath></defs><rect class="graph-bg" x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/>${grid.join('')}<line class="graph-axis" x1="${pad}" y1="${sy(0)}" x2="${width-pad}" y2="${sy(0)}"/><line class="graph-axis" x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${height-pad}"/><text class="graph-axis-label" x="${width-pad+10}" y="${sy(0)+5}">x</text><text class="graph-axis-label" x="${sx(0)+8}" y="${pad-10}">y</text>${labels.join('')}<g clip-path="url(#${clipId})">${path}</g>${dots}</svg></div>`;
 };
 
 const coordinateEvaluator = (x, y) => input => {
@@ -187,10 +209,10 @@ export const skills = [
   skill('coordinate-basic', 'functions', '座標', '座標の基本', '点を読み、座標平面に表す', ['negative-add'], 'available'),
   skill('proportion-basic', 'functions', '比例・反比例', '比例', '表・式・グラフを結びつける', ['coordinate-basic', 'ratio-basic'], 'available'),
   skill('inverse-proportion', 'functions', '比例・反比例', '反比例', '積が一定になる関係を理解する', ['proportion-basic', 'fraction-four-operations'], 'available'),
-  skill('rate-of-change', 'functions', '一次関数', '変化の割合', 'xとyの増加量を比べる', ['coordinate-basic', 'decimal-four-operations']),
-  skill('linear-function-basic', 'functions', '一次関数', '一次関数の基本', '傾き・切片・変域', ['proportion-basic', 'rate-of-change']),
-  skill('line-equation', 'functions', '一次関数', '直線の式', '1点・2点・平行条件から求める', ['linear-function-basic', 'simultaneous-basic']),
-  skill('linear-function-word', 'functions', '一次関数', '一次関数の文章題', '料金・水槽・移動をグラフにする', ['line-equation', 'linear-word']),
+  skill('rate-of-change', 'functions', '一次関数', '変化の割合', 'xとyの増加量を比べる', ['coordinate-basic', 'decimal-four-operations'], 'available'),
+  skill('linear-function-basic', 'functions', '一次関数', '一次関数の基本', '傾き・切片・変域', ['proportion-basic', 'rate-of-change'], 'available'),
+  skill('line-equation', 'functions', '一次関数', '直線の式', '1点・2点・平行条件から求める', ['linear-function-basic', 'simultaneous-basic'], 'available'),
+  skill('linear-function-word', 'functions', '一次関数', '一次関数の文章題', '料金・水槽・移動をグラフにする', ['line-equation', 'linear-word'], 'available'),
   skill('quadratic-function-basic', 'functions', '二次関数', '関数 y=ax²', '放物線、変域、変化の割合', ['coordinate-basic', 'square-root-meaning']),
   skill('function-geometry', 'functions', '関数と図形', '関数と図形', '交点、面積、動点を扱う', ['linear-function-word', 'quadratic-function-basic']),
   skill('patterns-sequences', 'functions', '規則性', '数列・規則性', 'n番目を式で表す', ['literal-expression', 'linear-function-basic']),
@@ -834,6 +856,99 @@ export const templates = [
     generate() {
       const x=pick([-6,-4,-3,-2,2,3,4,6]), y=pick([-5,-4,-3,-2,2,3,4,5]), a=x*y;
       return { prompt:`$y$ は $x$ に反比例し、点 $(${x},${y})$ を通ります。比例定数 $a$ を求めなさい。<br>${coordinateSvg({curve:{type:'inverse',a},points:[{x,y,label:'P'}],xMin:-7,xMax:7,yMin:-14,yMax:14})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String(y/x),String(x+y)], hints:['反比例では $xy=a$ です。'], explanation:[`$a=xy=(${x})\\times(${y})$`,`$a=${a}$`,`答えは ${a}`], commonMistake:'反比例の比例定数はy÷xではなく、x×y。' };
+    }
+  }
+
+
+  ,{
+    id: 'rate-table-01', skillId: 'rate-of-change', title: '表から変化の割合を求める', difficulty: 2,
+    generate() {
+      const a=pick([-4,-3,-2,2,3,4]), b=int(-5,5), x1=int(-3,0), dx=int(1,4), x2=x1+dx;
+      const y1=a*x1+b, y2=a*x2+b;
+      return { prompt:`次の表で、$x$ が ${x1} から ${x2} まで増加するときの変化の割合を求めなさい。${tableHtml([x1,x2],[y1,y2])}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String(dx/(y2-y1)),String(y2-y1)],
+        hints:['変化の割合は「yの増加量 ÷ xの増加量」です。',`xの増加量は $${x2}-${x1}=${dx}$ です。`], explanation:[`yの増加量は $${y2}-${y1}=${y2-y1}$`,`$\\frac{${y2-y1}}{${dx}}=${a}$`,`答えは ${a}`], commonMistake:'座標そのものではなく、増加量どうしを割る。' };
+    }
+  },
+  {
+    id: 'rate-points-01', skillId: 'rate-of-change', title: '2点から変化の割合を求める', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-4,4), x1=int(-4,-1), x2=int(1,4), y1=a*x1+b, y2=a*x2+b;
+      return { prompt:`直線上の2点 A$(${x1},${y1})$、B$(${x2},${y2})$ について、変化の割合を求めなさい。<br>${coordinateSvg({line:{a,b},points:[{x:x1,y:y1,label:'A'},{x:x2,y:y2,label:'B'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String((x2-x1)/(y2-y1)),String(y2/y1)],
+        hints:['右へどれだけ進み、上下にどれだけ変化したかを見ます。'], explanation:[`xの増加量は $${x2-x1}$`,`yの増加量は $${y2-y1}$`,`$\\frac{${y2-y1}}{${x2-x1}}=${a}$`,`答えは ${a}`], commonMistake:'y÷xではなく、yの増加量÷xの増加量。' };
+    }
+  },
+  {
+    id: 'linear-identify-01', skillId: 'linear-function-basic', title: '傾きと切片を読み取る', difficulty: 2,
+    generate() {
+      const a=pick([-4,-3,-2,-1,1,2,3,4]), b=pick([-5,-4,-3,-2,-1,1,2,3,4,5]);
+      const answer=`a=${a}, b=${b}`;
+      return { prompt:`一次関数 $${linearFunctionText(a,b)}$ の傾き $a$ と切片 $b$ を答えなさい。<br><span class="small-note">例：a=2, b=-3</span>`, answer, evaluate:slopeInterceptEvaluator(a,b), invalidAnswers:[`a=${b}, b=${a}`,`a=${-a}, b=${b}`],
+        hints:['$y=ax+b$ のxの係数が傾き、定数項が切片です。'], explanation:[`xの係数より $a=${a}$`,`定数項より $b=${b}$`,`答えは ${answer}`], commonMistake:'傾きと切片を逆にしない。' };
+    }
+  },
+  {
+    id: 'linear-value-01', skillId: 'linear-function-basic', title: '一次関数の値を求める', difficulty: 2,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-5,5), x=pick([-4,-3,-2,2,3,4]), y=a*x+b;
+      return { prompt:`一次関数 $${linearFunctionText(a,b)}$ で、$x=${x}$ のときの $y$ を求めなさい。<br>${coordinateSvg({line:{a,b},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer:y, evaluate:numericEvaluator(y), invalidAnswers:[String(a+x+b),String(a*x-b)],
+        hints:['xに与えられた数を代入します。'], explanation:[`$y=${a}\\times(${x})${b>=0?`+${b}`:b}$`,`$y=${y}$`,`答えは ${y}`], commonMistake:'掛け算と切片の足し引きを分けて計算する。' };
+    }
+  },
+  {
+    id: 'linear-graph-read-01', skillId: 'linear-function-basic', title: 'グラフから式を読む', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=pick([-4,-3,-2,-1,1,2,3,4]), answer=linearFunctionText(a,b);
+      const p1={x:0,y:b,label:'B'}, p2={x:1,y:a+b,label:'P'};
+      return { prompt:`次の直線の式を求めなさい。<br>${coordinateSvg({line:{a,b},points:[p1,p2],xMin:-5,xMax:5,yMin:-10,yMax:10})}<span class="small-note">y=2x-3 のように入力</span>`, answer, evaluate:linearFunctionEvaluator(a,b), invalidAnswers:[linearFunctionText(b,a),linearFunctionText(-a,b)],
+        hints:['y軸との交点から切片を読みます。','xが1増えたときのyの変化から傾きを読みます。'], explanation:[`y軸との交点は $(0,${b})$ なので切片は ${b}`,`$(0,${b})$ から $(1,${a+b})$ へ、xが1増えるとyは${a}変化する`,`答えは ${answer}`], commonMistake:'切片はx軸との交点ではなく、y軸との交点のy座標。' };
+    }
+  },
+  {
+    id: 'line-point-slope-01', skillId: 'line-equation', title: '1点と傾きから直線の式', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x=int(-3,3), b=int(-5,5), y=a*x+b, answer=linearFunctionText(a,b);
+      return { prompt:`傾きが ${a} で、点 $(${x},${y})$ を通る直線の式を求めなさい。`, answer, evaluate:linearFunctionEvaluator(a,b), invalidAnswers:[linearFunctionText(a,y),linearFunctionText(-a,b)],
+        hints:[`$y=${a}x+b$ に点の座標を代入します。`], explanation:[`$${y}=${a}\\times(${x})+b$`,`$b=${b}$`,`答えは ${answer}`], commonMistake:'点のy座標をそのまま切片にしない。' };
+    }
+  },
+  {
+    id: 'line-two-points-01', skillId: 'line-equation', title: '2点を通る直線の式', difficulty: 4,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), b=int(-4,4), x1=int(-3,-1), x2=int(1,3), y1=a*x1+b, y2=a*x2+b, answer=linearFunctionText(a,b);
+      return { prompt:`2点 A$(${x1},${y1})$、B$(${x2},${y2})$ を通る直線の式を求めなさい。<br>${coordinateSvg({line:{a,b},points:[{x:x1,y:y1,label:'A'},{x:x2,y:y2,label:'B'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer, evaluate:linearFunctionEvaluator(a,b), invalidAnswers:[linearFunctionText((x2-x1)/(y2-y1),b),linearFunctionText(a,-b)],
+        hints:['最初に2点から傾きを求めます。','次にどちらか一方の点を $y=ax+b$ へ代入します。'], explanation:[`傾きは $\\frac{${y2}-${y1}}{${x2}-${x1}}=${a}$`,`$${y1}=${a}\\times(${x1})+b$ より $b=${b}$`,`答えは ${answer}`], commonMistake:'傾きの分子と分母を逆にしない。' };
+    }
+  },
+  {
+    id: 'line-parallel-01', skillId: 'line-equation', title: '平行な直線の式', difficulty: 4,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), refB=int(-5,5), b=refB===0?2:refB+pick([-3,-2,2,3]), x=int(-3,3), y=a*x+b, answer=linearFunctionText(a,b);
+      return { prompt:`直線 $${linearFunctionText(a,refB)}$ に平行で、点 $(${x},${y})$ を通る直線の式を求めなさい。<br>${coordinateSvg({lines:[{a,b:refB},{a,b}],points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer, evaluate:linearFunctionEvaluator(a,b), invalidAnswers:[linearFunctionText(-a,b),linearFunctionText(a,refB)],
+        hints:['平行な2直線の傾きは同じです。'], explanation:[`傾きは ${a}`,`$${y}=${a}\\times(${x})+b$ より $b=${b}$`,`答えは ${answer}`], commonMistake:'平行なら同じなのは切片ではなく傾き。' };
+    }
+  },
+  {
+    id: 'linear-word-fee-01', skillId: 'linear-function-word', title: '基本料金と従量料金', difficulty: 4, pack:'function-word',
+    generate() {
+      const base=pick([300,400,500,600]), unit=pick([80,100,120,150]), x=int(3,9), y=base+unit*x, answer=linearFunctionText(unit,base);
+      return { prompt:`あるサービスは、基本料金が${base}円で、利用1回につき${unit}円かかります。利用回数を$x$回、料金を$y$円として、$y$を$x$の式で表しなさい。`, answer, evaluate:linearFunctionEvaluator(unit,base), invalidAnswers:[linearFunctionText(base,unit),linearFunctionText(unit,0)],
+        hints:['何回利用しても必ずかかる金額が切片です。','1回増えるごとの金額が傾きです。'], breakdown:[{question:'利用回数が0回でもかかる料金はどれですか。',options:[`${base}円`,`${unit}円`,`0円`],answer:`${base}円`,explanation:'基本料金は利用回数に関係なくかかります。'},{question:'利用が1回増えると、料金はいくら増えますか。',options:[`${unit}円`,`${base}円`,`${base+unit}円`],answer:`${unit}円`,explanation:'1回あたりの料金が傾きです。'}], explanation:[`利用${x}回なら $${unit}\\times${x}+${base}=${y}$`,`一般に $y=${unit}x+${base}$`,`答えは ${answer}`], commonMistake:'基本料金と1回あたり料金を逆にしない。' };
+    }
+  },
+  {
+    id: 'linear-word-water-01', skillId: 'linear-function-word', title: '水槽の水量の変化', difficulty: 4, pack:'function-word',
+    generate() {
+      const start=pick([20,30,40,50]), rate=pick([4,5,6,8]), x=int(2,7), y=start+rate*x, answer=linearFunctionText(rate,start);
+      return { prompt:`水槽に最初${start}Lの水が入っています。毎分${rate}Lずつ水を加えます。$x$分後の水量を$y$Lとして、$y$を$x$の式で表しなさい。`, answer, evaluate:linearFunctionEvaluator(rate,start), invalidAnswers:[linearFunctionText(start,rate),linearFunctionText(rate,0)],
+        hints:['最初の水量が切片、1分ごとの増加量が傾きです。'], explanation:[`$x$分で増える水量は $${rate}x$ L`,`最初の${start}Lを加えて $y=${rate}x+${start}$`,`答えは ${answer}`], commonMistake:'最初から入っている量を忘れない。' };
+    }
+  },
+  {
+    id: 'linear-word-meeting-01', skillId: 'linear-function-word', title: '2人の移動と交点', difficulty: 5, pack:'function-word',
+    generate() {
+      const a1=pick([40,50,60]), b1=0, a2=-pick([30,40,50]), meetT=pick([4,5,6,8]), b2=(a1-a2)*meetT, meetY=a1*meetT;
+      return { prompt:`Aさんは地点Oから毎分${a1}mで進みます。BさんはOから${b2}m離れた地点からOに向かって毎分${-a2}mで進みます。出発後何分で出会いますか。<br>${coordinateSvg({lines:[{a:a1,b:b1},{a:a2,b:b2}],points:[{x:meetT,y:meetY,label:'交点'}],xMin:0,xMax:10,yMin:0,yMax:Math.max(b2,meetY)+100})}`, answer:meetT, unit:'分', evaluate:numericEvaluator(meetT), invalidAnswers:[String(meetY),String(b2/(a1-a2+10))],
+        hints:['出会うとき、2人の位置を表すyの値が等しくなります。',`Aは $y=${a1}x$、Bは $y=${a2}x+${b2}$ です。`], breakdown:[{question:'グラフの交点が表すものはどれですか。',options:['同じ時刻に同じ場所にいる','速さが同じになる','出発地点が同じになる'],answer:'同じ時刻に同じ場所にいる',explanation:'横軸の時刻と縦軸の位置が両方一致します。'}], explanation:[`$${a1}x=${a2}x+${b2}$`,`$${a1-a2}x=${b2}$`,`$x=${meetT}$`,`答えは ${meetT}`], commonMistake:'交点のx座標が時刻、y座標が出会う位置。' };
     }
   }
 

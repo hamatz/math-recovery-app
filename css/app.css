@@ -241,3 +241,4 @@ h2 { font-size: 25px; }
 .math-table th { background:#edf3f0; color:var(--accent); }
 .problem-text:has(.graph-wrap), .problem-text:has(.math-table) { font-size:clamp(19px,4vw,27px); text-align:left; }
 @media(max-width:560px){ .graph-wrap{margin-inline:-4px;width:calc(100% + 8px)} .graph-tick{font-size:11px} }
+.graph-line-secondary { stroke:#9a7658; stroke-dasharray:8 7; }
