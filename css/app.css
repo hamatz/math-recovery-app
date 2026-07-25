@@ -157,3 +157,27 @@ h2 { font-size: 25px; }
 /* v0.4: 残り日数を一行で読みやすく表示 */
 .countdown-label { white-space: nowrap; line-height: 1.25; }
 .countdown-label .num { display: inline-block; margin: 0 .12em; font-size: 1.55em; line-height: .9; vertical-align: -.08em; }
+
+
+/* v0.5: 文章題を小さくほどく練習 */
+.word-pack-card h2 { margin-top: 18px; }
+.pattern-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; }
+.pattern-chip { padding: 9px 12px; border: 1px solid var(--line); border-radius: 999px; background: #f7f4ec; color: var(--muted); font-size: 12px; font-weight: 700; }
+.breakdown-panel { margin-top: 18px; padding: 20px; border: 1px solid rgba(49,95,87,.22); border-radius: 18px; background: #edf5f1; }
+.breakdown-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.breakdown-head h3 { margin: 0; font-size: 17px; }
+.breakdown-question { margin: 18px 0; font-family: var(--font-serif); font-size: 20px; line-height: 1.7; }
+.breakdown-options { display: grid; gap: 9px; }
+.choice-button { min-height: 48px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); background: #fff; text-align: left; font-weight: 750; cursor: pointer; }
+.choice-button:hover { border-color: var(--accent); background: #f8fbfa; }
+.mini-answer-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.answer-input.compact { min-height: 50px; font-size: 19px; }
+.mini-feedback { margin-top: 14px; padding: 13px 14px; border-radius: 13px; line-height: 1.65; }
+.mini-feedback.correct { background: rgba(255,255,255,.7); color: #225343; }
+.mini-feedback.incorrect { background: #f8eee2; color: #70491f; }
+.mini-feedback .ghost-button { display: block; margin-top: 8px; padding-left: 0; }
+@media (max-width: 560px) { .mini-answer-form { grid-template-columns: 1fr; } .problem-text { font-size: 23px; text-align: left; } }
+
+.word-entry-card { display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: center; }
+.word-entry-card h2 { margin: 14px 0 8px; }
+@media (max-width: 560px) { .word-entry-card { grid-template-columns: 1fr; } }
