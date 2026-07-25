@@ -12,7 +12,7 @@ export function isUnlocked(state, skill) {
 }
 
 export function chooseSession(state, count = 3) {
-  const unlockedSkills = skills.filter(skill => isUnlocked(state, skill));
+  const unlockedSkills = skills.filter(skill => skill.status === 'available' && templates.some(t => t.skillId === skill.id) && isUnlocked(state, skill));
   const weakSkills = [...unlockedSkills].sort((a, b) => masteryFor(state, a.id).score - masteryFor(state, b.id).score);
   const selected = [];
 
@@ -80,7 +80,7 @@ export function stats(state) {
   const attempts = state.attempts;
   const independent = attempts.filter(a => a.correct && a.hintsUsed === 0 && !a.explanationViewed).length;
   const correct = attempts.filter(a => a.correct).length;
-  const mastered = skills.filter(s => masteryFor(state, s.id).score >= 70).length;
+  const mastered = skills.filter(s => s.status === 'available' && masteryFor(state, s.id).score >= 70).length;
   return {
     streak: state.streak.count || 0,
     attempts: attempts.length,

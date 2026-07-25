@@ -7,6 +7,22 @@ const numericEvaluator = expected => input => {
   return Number.isFinite(value) && Math.abs(value - expected) < 1e-9;
 };
 
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+const fractionText = (numerator, denominator) => {
+  const sign = denominator < 0 ? -1 : 1;
+  const divisor = gcd(numerator, denominator);
+  const n = sign * numerator / divisor;
+  const d = Math.abs(denominator) / divisor;
+  return d === 1 ? String(n) : `${n}/${d}`;
+};
+const rationalEvaluator = (numerator, denominator) => input => {
+  const value = normalize(input).replace(/\s+/g, '');
+  const match = value.match(/^([+-]?\d+)\/([+-]?\d+)$/);
+  if (match && Number(match[2]) !== 0) return Math.abs(Number(match[1]) / Number(match[2]) - numerator / denominator) < 1e-9;
+  const decimal = Number(value);
+  return Number.isFinite(decimal) && Math.abs(decimal - numerator / denominator) < 1e-9;
+};
+
 const coefficientExpression = coefficient => {
   if (coefficient === 0) return '0';
   if (coefficient === 1) return 'x';
@@ -26,24 +42,259 @@ const linearExpressionEvaluator = expectedCoefficient => input => {
   return Boolean(match) && Math.abs(Number(match[1]) - expectedCoefficient) < 1e-9;
 };
 
+const compactMath = value => normalize(value)
+  .toLowerCase()
+  .replace(/\s+/g, '')
+  .replace(/[－−–—]/g, '-')
+  .replace(/×/g, '*')
+  .replace(/²/g, '^2');
+
+const exactExpressionEvaluator = (...accepted) => input => {
+  const value = compactMath(input);
+  return accepted.map(compactMath).includes(value);
+};
+
+const pairEvaluator = (expectedX, expectedY) => input => {
+  const value = String(input).trim().toLowerCase().replace(/\s+/g, '').replace(/[()]/g, '');
+  const labelled = value.match(/x=?([+-]?\d+(?:\.\d+)?)[,，、;]y=?([+-]?\d+(?:\.\d+)?)/);
+  if (labelled) return Number(labelled[1]) === expectedX && Number(labelled[2]) === expectedY;
+  const plain = value.match(/^([+-]?\d+(?:\.\d+)?)[,，、;]([+-]?\d+(?:\.\d+)?)$/);
+  return Boolean(plain) && Number(plain[1]) === expectedX && Number(plain[2]) === expectedY;
+};
+
+const unorderedPairEvaluator = (a, b) => input => {
+  const value = String(input).trim().toLowerCase().replace(/\s+/g, '').replace(/x=/g, '').replace(/[{}()]/g, '');
+  const parts = value.split(/[,，、;]/).map(Number).filter(Number.isFinite);
+  const expected = [a, b].sort((x,y)=>x-y);
+  return parts.length === 2 && parts.sort((x,y)=>x-y).every((v,i)=>v === expected[i]);
+};
+
+const inequalityEvaluator = (variable, operator, boundary) => input => {
+  const normalized = String(input).trim().toLowerCase().replace(/\s+/g, '')
+    .replace(/≦|≤/g, '<=').replace(/≧|≥/g, '>=').replace(/＜/g, '<').replace(/＞/g, '>');
+  return normalized === `${variable}${operator}${boundary}`;
+};
+
+const ratioEvaluator = (left, right) => input => {
+  const normalized = String(input).trim().replace(/\s+/g, '').replace(/[：]/g, ':');
+  return normalized === `${left}:${right}`;
+};
+
+
+export const roadmapStages = [
+  { id: 'bridge', order: 0, title: '第0段階　算数から中学数学への橋渡し', description: '分数・割合・比・単位など、応用問題の前で止まりやすい土台を確認します。' },
+  { id: 'calculation', order: 1, title: '第1段階　計算と方程式', description: '文字式、方程式、平方根、展開・因数分解を段階的に積み上げます。' },
+  { id: 'functions', order: 2, title: '第2段階　関数と数量関係', description: '表・式・グラフを行き来し、文章や図形の変化を捉えます。' },
+  { id: 'geometry', order: 3, title: '第3段階　図形・確率・データ', description: '角度、証明、相似、確率、資料の読み取りまでを扱います。' }
+];
+
+const skill = (id, stage, domain, title, subtitle, prerequisites = [], status = 'planned') => ({
+  id, stage, domain, title, subtitle, prerequisites, status
+});
+
 export const skills = [
-  { id: 'negative-add', grade: '中1', title: '正負の数の加減', subtitle: '符号と数直線の感覚', prerequisites: [] },
-  { id: 'negative-mul', grade: '中1', title: '正負の数の乗除', subtitle: '同符号・異符号のルール', prerequisites: ['negative-add'] },
-  { id: 'like-terms', grade: '中1', title: '文字式の整理', subtitle: '同類項をまとめる', prerequisites: ['negative-add'] },
-  { id: 'distributive', grade: '中1', title: '分配法則', subtitle: 'かっこの外し方', prerequisites: ['negative-mul', 'like-terms'] },
-  { id: 'linear-one-step', grade: '中1', title: '一次方程式・1段階', subtitle: '両辺に同じ操作をする', prerequisites: ['negative-add'] },
-  { id: 'linear-basic', grade: '中1', title: '一次方程式・基本', subtitle: '移項してから係数で割る', prerequisites: ['linear-one-step', 'negative-mul'] },
-  { id: 'linear-both-sides', grade: '中1', title: '文字が両辺にある方程式', subtitle: '文字と数をそれぞれ集める', prerequisites: ['linear-basic', 'like-terms'] },
-  { id: 'linear-parentheses', grade: '中1', title: 'かっこを含む方程式', subtitle: '分配法則から始める', prerequisites: ['linear-basic', 'distributive'] },
-  { id: 'linear-fraction', grade: '中1', title: '分数を含む方程式', subtitle: '分母を払って簡単にする', prerequisites: ['linear-parentheses'] },
-  { id: 'linear-word', grade: '中1', title: '一次方程式の文章題', subtitle: '何をxとするか決める', prerequisites: ['linear-basic'] },
-  { id: 'speed-basic', grade: '中1', title: '速さ・時間・距離', subtitle: '3つの量の関係を整理する', prerequisites: ['negative-mul'] },
-  { id: 'speed-chase', grade: '中1', title: '追いつきの文章題', subtitle: '最初の差を速さの差で縮める', prerequisites: ['speed-basic', 'linear-basic'] },
-  { id: 'speed-meet', grade: '中1', title: '出会いの文章題', subtitle: '反対方向では速さを足す', prerequisites: ['speed-basic'] },
-  { id: 'speed-circle', grade: '中1', title: '池・周回の文章題', subtitle: '1周分と相対速度を見抜く', prerequisites: ['speed-meet'] }
+  // 第0段階：算数から中学数学への橋渡し
+  skill('whole-four-operations', 'bridge', '数と計算', '整数の四則計算', '計算の順序と逆算', [], 'available'),
+  skill('decimal-four-operations', 'bridge', '数と計算', '小数の四則計算', '位をそろえて正確に計算する', ['whole-four-operations'], 'available'),
+  skill('fraction-meaning', 'bridge', '数と計算', '分数の意味と約分・通分', '同じ大きさの分数を見抜く', ['whole-four-operations'], 'available'),
+  skill('fraction-four-operations', 'bridge', '数と計算', '分数の四則計算', '通分・逆数・計算順序', ['fraction-meaning'], 'available'),
+  skill('ratio-basic', 'bridge', '数量関係', '比と比の値', '比をそろえ、割合との関係を理解する', ['fraction-meaning'], 'available'),
+  skill('percentage-basic', 'bridge', '数量関係', '割合・百分率', 'もとにする量・比べる量・割合', ['decimal-four-operations', 'fraction-meaning'], 'available'),
+  skill('unit-conversion', 'bridge', '数量関係', '単位変換', '長さ・時間・重さ・面積の単位をそろえる', ['decimal-four-operations'], 'available'),
+  skill('average-basic', 'bridge', '数量関係', '平均', '合計と個数から平均を求める', ['decimal-four-operations'], 'available'),
+  skill('speed-foundation', 'bridge', '数量関係', '速さ・時間・距離の基礎', '3つの量と単位を整理する', ['decimal-four-operations', 'unit-conversion'], 'available'),
+
+  // 第1段階：計算と方程式
+  skill('negative-add', 'calculation', '正負の数', '正負の数の加減', '符号と数直線の感覚', [], 'available'),
+  skill('negative-mul', 'calculation', '正負の数', '正負の数の乗除', '同符号・異符号のルール', ['negative-add'], 'available'),
+  skill('negative-power', 'calculation', '正負の数', '累乗と四則混合', '−3²と(−3)²を区別する', ['negative-mul'], 'available'),
+  skill('literal-expression', 'calculation', '文字式', '数量を文字式で表す', '文章の数量関係を式へ変える', ['percentage-basic'], 'available'),
+  skill('substitution', 'calculation', '文字式', '代入と式の値', '文字に数を入れて計算する', ['negative-mul'], 'available'),
+  skill('like-terms', 'calculation', '文字式', '文字式の整理', '同類項をまとめる', ['negative-add'], 'available'),
+  skill('monomial-polynomial', 'calculation', '式の計算', '単項式・多項式', '次数、加減、単項式の乗除', ['like-terms', 'negative-mul'], 'available'),
+  skill('distributive', 'calculation', '式の計算', '分配法則', 'かっこの外し方', ['negative-mul', 'like-terms'], 'available'),
+  skill('linear-one-step', 'calculation', '一次方程式', '一次方程式・1段階', '両辺に同じ操作をする', ['negative-add'], 'available'),
+  skill('linear-basic', 'calculation', '一次方程式', '一次方程式・基本', '移項してから係数で割る', ['linear-one-step', 'negative-mul'], 'available'),
+  skill('linear-both-sides', 'calculation', '一次方程式', '文字が両辺にある方程式', '文字と数をそれぞれ集める', ['linear-basic', 'like-terms'], 'available'),
+  skill('linear-parentheses', 'calculation', '一次方程式', 'かっこを含む方程式', '分配法則から始める', ['linear-basic', 'distributive'], 'available'),
+  skill('linear-fraction', 'calculation', '一次方程式', '分数・小数を含む方程式', '分母や小数を払って簡単にする', ['linear-parentheses', 'fraction-four-operations'], 'available'),
+  skill('linear-word', 'calculation', '一次方程式', '一次方程式の文章化', '何をxとするか決め、等しい量を結ぶ', ['linear-basic', 'literal-expression'], 'available'),
+  skill('inequality-basic', 'calculation', '不等式', '不等式と数直線', '範囲を不等号で表す', ['negative-add'], 'available'),
+  skill('inequality-solve', 'calculation', '不等式', '一次不等式', '負の数で割ると向きが変わる', ['inequality-basic', 'linear-basic'], 'available'),
+  skill('simultaneous-basic', 'calculation', '連立方程式', '連立方程式の基本', '代入法・加減法で一方を消す', ['linear-both-sides'], 'available'),
+  skill('simultaneous-word', 'calculation', '連立方程式', '連立方程式の文章題', '2つの未知数と2つの関係を作る', ['simultaneous-basic', 'linear-word'], 'available'),
+  skill('square-root-meaning', 'calculation', '平方根', '平方根の意味', '根号、大小、近似値', ['negative-power'], 'available'),
+  skill('square-root-calc', 'calculation', '平方根', '平方根の計算', '簡単化、四則、有理化', ['square-root-meaning', 'fraction-four-operations'], 'available'),
+  skill('expansion-basic', 'calculation', '展開', '式の展開', '多項式を掛け合わせる', ['distributive', 'monomial-polynomial'], 'available'),
+  skill('expansion-formula', 'calculation', '展開', '乗法公式', '平方・和と差の公式を使う', ['expansion-basic'], 'available'),
+  skill('factor-common', 'calculation', '因数分解', '共通因数でくくる', '展開の逆として整理する', ['expansion-basic'], 'available'),
+  skill('factor-formula', 'calculation', '因数分解', '公式による因数分解', '和と積、平方差を見抜く', ['expansion-formula', 'factor-common'], 'available'),
+  skill('quadratic-basic', 'calculation', '二次方程式', '二次方程式の基本', '平方根・因数分解で解く', ['factor-formula', 'square-root-calc'], 'available'),
+  skill('quadratic-formula', 'calculation', '二次方程式', '解の公式', '因数分解できない式も解く', ['quadratic-basic'], 'available'),
+  skill('quadratic-word', 'calculation', '二次方程式', '二次方程式の文章題', '面積や数の関係を二次式にする', ['quadratic-basic', 'linear-word'], 'available'),
+
+  // 現在実装済みの文章題技能
+  skill('speed-basic', 'calculation', '文章題・速さ', '速さ・時間・距離', '3つの量の関係を整理する', ['negative-mul'], 'available'),
+  skill('speed-chase', 'calculation', '文章題・速さ', '追いつきの文章題', '最初の差を速さの差で縮める', ['speed-basic', 'linear-basic'], 'available'),
+  skill('speed-meet', 'calculation', '文章題・速さ', '出会いの文章題', '反対方向では速さを足す', ['speed-basic'], 'available'),
+  skill('speed-circle', 'calculation', '文章題・速さ', '池・周回の文章題', '1周分と相対速度を見抜く', ['speed-meet'], 'available'),
+  skill('quantity-price', 'calculation', '文章題・数量', '代金と個数', '個数と金額の2つの合計を整理する', ['linear-basic'], 'available'),
+  skill('over-shortage', 'calculation', '文章題・数量', '過不足の文章題', '余る場合と足りない場合を同じ人数で結ぶ', ['linear-basic'], 'available'),
+  skill('number-relation', 'calculation', '文章題・数量', '数の関係', '連続する数を文字で表す', ['linear-basic'], 'available'),
+  skill('percentage-discount', 'calculation', '文章題・割合', '割合・割引', 'もとにする量を見分ける', ['negative-mul'], 'available'),
+  skill('mixture-basic', 'calculation', '文章題・割合', '食塩水', '食塩の量を中心に整理する', ['percentage-discount'], 'available'),
+
+  // 第2段階：関数と数量関係
+  skill('coordinate-basic', 'functions', '座標', '座標の基本', '点を読み、座標平面に表す', ['negative-add']),
+  skill('proportion-basic', 'functions', '比例・反比例', '比例', '表・式・グラフを結びつける', ['coordinate-basic', 'ratio-basic']),
+  skill('inverse-proportion', 'functions', '比例・反比例', '反比例', '積が一定になる関係を理解する', ['proportion-basic', 'fraction-four-operations']),
+  skill('rate-of-change', 'functions', '一次関数', '変化の割合', 'xとyの増加量を比べる', ['coordinate-basic', 'decimal-four-operations']),
+  skill('linear-function-basic', 'functions', '一次関数', '一次関数の基本', '傾き・切片・変域', ['proportion-basic', 'rate-of-change']),
+  skill('line-equation', 'functions', '一次関数', '直線の式', '1点・2点・平行条件から求める', ['linear-function-basic', 'simultaneous-basic']),
+  skill('linear-function-word', 'functions', '一次関数', '一次関数の文章題', '料金・水槽・移動をグラフにする', ['line-equation', 'linear-word']),
+  skill('quadratic-function-basic', 'functions', '二次関数', '関数 y=ax²', '放物線、変域、変化の割合', ['coordinate-basic', 'square-root-meaning']),
+  skill('function-geometry', 'functions', '関数と図形', '関数と図形', '交点、面積、動点を扱う', ['linear-function-word', 'quadratic-function-basic']),
+  skill('patterns-sequences', 'functions', '規則性', '数列・規則性', 'n番目を式で表す', ['literal-expression', 'linear-function-basic']),
+
+  // 第3段階：図形・確率・データ
+  skill('angle-basic', 'geometry', '角度', '基本図形と角度', '対頂角、平行線、内角・外角', ['negative-add']),
+  skill('construction-basic', 'geometry', '作図', '基本作図', '垂直二等分線・角の二等分線・垂線', ['angle-basic']),
+  skill('area-volume', 'geometry', '面積・体積', '面積・体積・空間図形', '公式、展開図、表面積と体積', ['decimal-four-operations', 'unit-conversion']),
+  skill('congruence-basic', 'geometry', '合同', '合同条件', '対応する辺・角と3つの合同条件', ['angle-basic']),
+  skill('proof-foundation', 'geometry', '証明', '証明の基礎', '仮定・結論・根拠を区別する', ['congruence-basic', 'literal-expression']),
+  skill('triangle-quadrilateral', 'geometry', '図形の性質', '三角形・四角形の性質', '二等辺三角形と平行四辺形', ['proof-foundation']),
+  skill('similarity-basic', 'geometry', '相似', '相似条件と相似比', '対応、線分比、面積比', ['proof-foundation', 'ratio-basic']),
+  skill('circle-basic', 'geometry', '円', '円周角と接線', '中心角、円周角、接線の性質', ['angle-basic', 'proof-foundation']),
+  skill('pythagorean-basic', 'geometry', '三平方', '三平方の定理', '平面・空間・座標の長さ', ['square-root-calc', 'area-volume']),
+  skill('counting-basic', 'geometry', '場合の数', '場合の数', '樹形図・表で重複なく数える', ['whole-four-operations']),
+  skill('probability-basic', 'geometry', '確率', '確率の基本', '起こりうる場合と目的の場合を数える', ['counting-basic', 'fraction-four-operations']),
+  skill('data-summary', 'geometry', '資料の活用', '代表値と度数分布', '平均・中央値・最頻値・ヒストグラム', ['average-basic', 'decimal-four-operations']),
+  skill('boxplot-data', 'geometry', '資料の活用', '箱ひげ図と四分位範囲', '分布の広がりを比較する', ['data-summary']),
+  skill('sampling-basic', 'geometry', '標本調査', '標本調査', '無作為抽出と全体の推定', ['percentage-basic', 'data-summary'])
 ];
 
 export const templates = [
+  {
+    id: 'whole-order-01', skillId: 'whole-four-operations', title: '整数の計算順序', difficulty: 1,
+    generate() {
+      const a = int(2, 9); const b = int(2, 9); const c = int(2, 6); const answer = a + b * c;
+      return { prompt: `$${a}+${b}\\times${c}$ を計算しなさい。`, answer, evaluate: numericEvaluator(answer),
+        hints: ['たし算より先に、かけ算を計算します。', `$${b}\\times${c}=${b*c}$ です。`],
+        explanation: [`$${a}+${b}\\times${c}$`, `$=${a}+${b*c}$`, `$=${answer}$`], commonMistake: '左から順番ではなく、かけ算・わり算を先に計算する。' };
+    }
+  },
+  {
+    id: 'whole-parentheses-01', skillId: 'whole-four-operations', title: 'かっこを含む整数計算', difficulty: 1,
+    generate() {
+      const a = int(2, 8); const b = int(2, 8); const c = int(2, 6); const answer = (a+b)*c;
+      return { prompt: `$(${a}+${b})\\times${c}$ を計算しなさい。`, answer, evaluate: numericEvaluator(answer),
+        hints: ['最初にかっこの中を計算します。', `$${a}+${b}=${a+b}$ です。`],
+        explanation: [`$(${a}+${b})\\times${c}$`, `$=${a+b}\\times${c}$`, `$=${answer}$`], commonMistake: 'かっこの中を最初に計算する。' };
+    }
+  },
+  {
+    id: 'decimal-add-01', skillId: 'decimal-four-operations', title: '小数のたし算・ひき算', difficulty: 1,
+    generate() {
+      const a = int(11, 99)/10; const b = int(11, 89)/10; const subtract = Math.random() < .5;
+      const left = subtract ? Math.max(a,b) : a; const right = subtract ? Math.min(a,b) : b;
+      const answer = Number((subtract ? left-right : left+right).toFixed(1));
+      return { prompt: `$${left.toFixed(1)} ${subtract?'-':'+'} ${right.toFixed(1)}$ を計算しなさい。`, answer, evaluate: numericEvaluator(answer),
+        hints: ['小数点の位置を縦にそろえて計算します。'], explanation: [`$${left.toFixed(1)} ${subtract?'-':'+'} ${right.toFixed(1)}=${answer}$`], commonMistake: '末尾ではなく、小数点の位置をそろえる。' };
+    }
+  },
+  {
+    id: 'decimal-mul-01', skillId: 'decimal-four-operations', title: '小数のかけ算', difficulty: 2,
+    generate() {
+      const a = int(12, 48)/10; const b = int(2, 9); const answer = Number((a*b).toFixed(1));
+      return { prompt: `$${a.toFixed(1)}\\times${b}$ を計算しなさい。`, answer, evaluate: numericEvaluator(answer),
+        hints: ['いったん小数点を無視して整数として掛け、最後に小数点を戻します。'], explanation: [`$${a.toFixed(1)}\\times${b}=${answer}$`], commonMistake: '答えの小数点の位置を確認する。' };
+    }
+  },
+  {
+    id: 'fraction-reduce-01', skillId: 'fraction-meaning', title: '分数を約分する', difficulty: 1,
+    generate() {
+      const baseN = int(1,8); const baseD = int(baseN+1,10); const k = int(2,6); const answer = fractionText(baseN,baseD);
+      return { prompt: `$\\frac{${baseN*k}}{${baseD*k}}$ を約分しなさい。<br><span class="small-note">例：$\\frac{2}{3}$ は 2/3 と入力</span>`, answer, evaluate: rationalEvaluator(baseN,baseD),
+        hints: [`分子と分母をともに${k}で割れます。`], explanation: [`$\\frac{${baseN*k}}{${baseD*k}}=\\frac{${baseN}}{${baseD}}$`, `答えは ${answer}`], commonMistake: '分子と分母を同じ数で割る。' };
+    }
+  },
+  {
+    id: 'fraction-add-01', skillId: 'fraction-four-operations', title: '分数のたし算', difficulty: 2,
+    generate() {
+      const d1 = pick([2,3,4,5,6]); const d2 = pick([2,3,4,5,6]); const n1=int(1,d1-1); const n2=int(1,d2-1);
+      const numerator=n1*d2+n2*d1, denominator=d1*d2, answer=fractionText(numerator,denominator);
+      return { prompt: `$\\frac{${n1}}{${d1}}+\\frac{${n2}}{${d2}}$ を計算しなさい。`, answer, evaluate:rationalEvaluator(numerator,denominator),
+        hints:['分母が違うときは、まず通分します。'], explanation:[`$\\frac{${n1}}{${d1}}+\\frac{${n2}}{${d2}}=\\frac{${numerator}}{${denominator}}$`,`約分して ${answer}`], commonMistake:'分母どうしを足さず、通分してから分子を足す。' };
+    }
+  },
+  {
+    id: 'fraction-mul-01', skillId: 'fraction-four-operations', title: '分数のかけ算', difficulty: 2,
+    generate() {
+      const d1=int(2,8), d2=int(2,8), n1=int(1,d1), n2=int(1,d2); const numerator=n1*n2, denominator=d1*d2, answer=fractionText(numerator,denominator);
+      return { prompt:`$\\frac{${n1}}{${d1}}\\times\\frac{${n2}}{${d2}}$ を計算しなさい。`, answer, evaluate:rationalEvaluator(numerator,denominator), hints:['分子どうし、分母どうしを掛け、約分します。'], explanation:[`$\\frac{${n1*n2}}{${d1*d2}}$`,`約分して ${answer}`], commonMistake:'たし算と違い、通分は必要ありません。' };
+    }
+  },
+  {
+    id: 'percent-decimal-01', skillId: 'percentage-basic', title: '百分率を小数に直す', difficulty: 1,
+    generate() {
+      const rate=pick([5,8,10,12,15,20,25,30,40,75]); const answer=rate/100;
+      return { prompt:`${rate}%を小数で表しなさい。`, answer, evaluate:numericEvaluator(answer), hints:['%は「100分のいくつ」という意味です。',`${rate}÷100を計算します。`], explanation:[`${rate}%=${rate}÷100=${answer}`], commonMistake:'10%を0.1、1%を0.01と表す。' };
+    }
+  },
+  {
+    id: 'percent-part-01', skillId: 'percentage-basic', title: '割合から部分を求める', difficulty: 2,
+    generate() {
+      const rate=pick([10,20,25,30,40,50]); const whole=int(2,20)*(rate===25?400:100); const answer=whole*rate/100;
+      return { prompt:`${whole}の${rate}%はいくつですか。`, answer, evaluate:numericEvaluator(answer), hints:['比べる量＝もとにする量×割合です。',`$${whole}\\times\\frac{${rate}}{100}$ を計算します。`], explanation:[`$${whole}\\times\\frac{${rate}}{100}=${answer}$`,`答えは ${answer}`], commonMistake:'%をそのまま掛けず、100で割って使う。' };
+    }
+  },
+  {
+    id: 'unit-time-01', skillId: 'unit-conversion', title: '時間の単位変換', difficulty: 1,
+    generate() {
+      const minutes=pick([30,45,90,120,150,180]); const answer=minutes/60;
+      return { prompt:`${minutes}分は何時間ですか。`, answer, unit:'時間', evaluate:numericEvaluator(answer), hints:['60分＝1時間です。',`${minutes}÷60を計算します。`], explanation:[`$${minutes}\\div60=${answer}$`,`答えは ${answer}時間`], commonMistake:'分から時間へ直すときは60で割る。' };
+    }
+  },
+  {
+    id: 'unit-length-01', skillId: 'unit-conversion', title: '長さの単位変換', difficulty: 1,
+    generate() {
+      const meters=pick([1200,1500,2400,3500,4200]); const answer=meters/1000;
+      return { prompt:`${meters}mは何kmですか。`, answer, unit:'km', evaluate:numericEvaluator(answer), hints:['1000m＝1kmです。',`${meters}÷1000を計算します。`], explanation:[`$${meters}\\div1000=${answer}$`,`答えは ${answer}km`], commonMistake:'mからkmへ直すときは1000で割る。' };
+    }
+  },
+  {
+    id: 'speed-foundation-01', skillId: 'speed-foundation', title: '距離＝速さ×時間', difficulty: 2,
+    generate() {
+      const speed=pick([40,50,60,70,80]); const time=pick([5,8,10,12,15]); const answer=speed*time;
+      return { prompt:`毎分${speed}mで${time}分進むと、何m進みますか。`, answer, unit:'m', evaluate:numericEvaluator(answer), hints:['距離＝速さ×時間です。'], explanation:[`$${speed}\\times${time}=${answer}$`,`答えは ${answer}m`], commonMistake:'速さと時間を掛けると距離になる。' };
+    }
+  },
+  {
+    id: 'literal-times-01', skillId: 'literal-expression', title: '数量を文字式で表す', difficulty: 1,
+    generate() {
+      const count=int(2,9); return { prompt:`1個$x$円の商品を${count}個買った代金を、文字式で表しなさい。<br><span class="small-note">例：3x</span>`, answer:`${count}x`, evaluate:linearExpressionEvaluator(count), hints:['代金＝1個の値段×個数です。'], explanation:[`$x\\times${count}=${count}x$`,`答えは ${count}x`], commonMistake:'x円と個数を足さず、掛ける。' };
+    }
+  },
+  {
+    id: 'substitution-01', skillId: 'substitution', title: '式の値を求める', difficulty: 2,
+    generate() {
+      const x=int(-5,7), a=int(2,6), b=int(-8,8), answer=a*x+b;
+      return { prompt:`$x=${x}$ のとき、$${a}x ${signed(b)}$ の値を求めなさい。`, answer, evaluate:numericEvaluator(answer), hints:[`式のxを(${x})に置き換えます。`], explanation:[`$${a}\\times(${x}) ${signed(b)}=${answer}$`,`答えは ${answer}`], commonMistake:'負の数を代入するときは、かっこを付ける。' };
+    }
+  },
+  {
+    id: 'monomial-mul-01', skillId: 'monomial-polynomial', title: '単項式の乗法', difficulty: 2,
+    generate() {
+      const a=int(2,7), b=int(2,7), answer=a*b; return { prompt:`$${a}x\\times${b}$ を簡単にしなさい。`, answer:`${answer}x`, evaluate:linearExpressionEvaluator(answer), hints:['数字どうしを掛け、xは残します。'], explanation:[`$${a}\\times${b}\\times x=${answer}x$`,`答えは ${answer}x`], commonMistake:'xを消さず、係数だけを掛ける。' };
+    }
+  },
+  {
+    id: 'eq-decimal-01', skillId: 'linear-fraction', title: '小数を含む方程式', difficulty: 3,
+    generate() {
+      const x=int(-6,9), a=pick([0.2,0.4,0.5,1.2,1.5]), b=int(-5,5), c=Number((a*x+b).toFixed(1));
+      return { prompt:`$${a}x ${signed(b)}=${c}$ を解きなさい。`, answer:x, evaluate:numericEvaluator(x), hints:['両辺を10倍すると、小数のない方程式になります。'], explanation:[`両辺を10倍して小数をなくす`,`方程式を解くと $x=${x}$`], commonMistake:'片方だけでなく、両辺のすべての項を10倍する。' };
+    }
+  },
   {
     id: 'neg-add-01', skillId: 'negative-add', title: '正負の数のたし算', difficulty: 1,
     generate() {
@@ -127,11 +378,16 @@ export const templates = [
     }
   },
   {
-    id: 'eq-word-01', skillId: 'linear-word', title: '代金と個数の文章題', difficulty: 3,
+    id: 'eq-word-01', skillId: 'quantity-price', title: '2種類の商品を買う', difficulty: 3, pack: 'quantity-word',
     generate() {
       const cheap = int(10, 14) * 10; const expensive = int(16, 20) * 10; const totalCount = int(8, 14); const answer = int(2, totalCount - 2); const total = cheap * answer + expensive * (totalCount - answer);
       return { prompt: `1個${cheap}円のりんごと1個${expensive}円のオレンジを合わせて${totalCount}個買い、合計は${total}円でした。りんごは何個ですか。`, answer, evaluate: numericEvaluator(answer),
         hints: ['りんごの個数を $x$ 個とします。', `オレンジは $${totalCount}-x$ 個です。`, `$${cheap}x+${expensive}(${totalCount}-x)=${total}$ という式を作ります。`],
+        breakdown: [
+          { question: '求めるりんごの個数を何と置きますか。', options: ['$x$個', '$x$円', '$x$分'], answer: '$x$個', explanation: '求めるものは個数なので、りんごを $x$ 個と置きます。' },
+          { question: `オレンジの個数はどの式で表せますか。`, options: [`${totalCount}-x`, `${totalCount}+x`, `${total}-x`], answer: `${totalCount}-x`, explanation: `全部で${totalCount}個なので、オレンジは ${totalCount}-x 個です。` },
+          { question: '代金の合計を表す式はどれですか。', options: [`${cheap}x+${expensive}(${totalCount}-x)=${total}`, `${cheap}+${expensive}x=${total}`, `${cheap}x+${expensive}x=${totalCount}`], answer: `${cheap}x+${expensive}(${totalCount}-x)=${total}`, explanation: 'それぞれの「単価×個数」を足して、合計金額にします。' }
+        ],
         explanation: [`りんごを $x$ 個、オレンジを $${totalCount}-x$ 個とする`, `$${cheap}x+${expensive}(${totalCount}-x)=${total}$`, `この方程式を解くと $x=${answer}$`], commonMistake: '合計個数が決まっているので、もう一方は「全体−x」と表す。' };
     }
   },
@@ -209,6 +465,284 @@ export const templates = [
         explanation: [`追いつくときの進んだ距離の差は1周分`, `1分の差：$${fast}-${slow}=${diff}$m`, `$${circumference} \\div ${diff}=${answer}$`, `答えは ${answer}分後`], commonMistake: '同じ方向では速さの和ではなく差を使う。追いつくときの距離の差は1周分。' };
     }
   }
+,
+  {
+    id: 'over-shortage-01', skillId: 'over-shortage', title: '品物を分ける過不足', difficulty: 4, pack: 'quantity-word',
+    generate() {
+      const people = int(5, 12); const eachSmall = int(2, 4); const extra = int(1, 5); const eachLarge = eachSmall + 1; const shortage = people - extra;
+      const items = eachSmall * people + extra;
+      return { prompt: `何人かの子どもに折り紙を配ります。1人に${eachSmall}枚ずつ配ると${extra}枚余り、1人に${eachLarge}枚ずつ配ると${shortage}枚足りません。子どもは何人ですか。`, answer: people, unit: '人', evaluate: numericEvaluator(people),
+        hints: ['子どもの人数を $x$ 人とします。', `折り紙の総数は「${eachSmall}枚ずつ配って${extra}枚余る」と「${eachLarge}枚ずつ配るには${shortage}枚足りない」の2通りで表せます。`, `$${eachSmall}x+${extra}=${eachLarge}x-${shortage}$ を解きます。`],
+        breakdown: [
+          { question: `${eachSmall}枚ずつ配って${extra}枚余るとき、折り紙の総数はどれですか。`, options: [`${eachSmall}x+${extra}`, `${eachSmall}x-${extra}`, `${eachSmall}+x+${extra}`], answer: `${eachSmall}x+${extra}`, explanation: '配った枚数に、余った枚数を足します。' },
+          { question: `${eachLarge}枚ずつ配ると${shortage}枚足りないとき、必要な総数はどれですか。`, options: [`${eachLarge}x-${shortage}`, `${eachLarge}x+${shortage}`, `${eachLarge}+x-${shortage}`], answer: `${eachLarge}x-${shortage}`, explanation: '実際の総数は、必要な枚数より足りない分だけ少なくなります。' },
+          { question: '同じ折り紙の総数を表す方程式はどれですか。', options: [`${eachSmall}x+${extra}=${eachLarge}x-${shortage}`, `${eachSmall}x-${extra}=${eachLarge}x+${shortage}`, `${eachSmall}+${extra}=${eachLarge}-${shortage}`], answer: `${eachSmall}x+${extra}=${eachLarge}x-${shortage}`, explanation: '2通りの表し方は、同じ折り紙の総数です。' }
+        ],
+        explanation: [`子どもの人数を $x$ 人とする`, `$${eachSmall}x+${extra}=${eachLarge}x-${shortage}$`, `$x=${people}$`, `答えは ${people}人`], commonMistake: '「余る」は配った枚数に足し、「足りない」は必要な枚数から引いて実際の総数を表す。' };
+    }
+  },
+  {
+    id: 'discount-01', skillId: 'percentage-discount', title: '割引後の値段', difficulty: 2, pack: 'percentage-word',
+    generate() {
+      const rate = pick([10, 20, 25, 30]); const baseUnit = rate === 25 ? 400 : 100; const price = int(5, 25) * baseUnit; const answer = price * (100-rate) / 100;
+      return { prompt: `定価${price}円の商品を${rate}%引きで買います。代金はいくらですか。`, answer, unit: '円', evaluate: numericEvaluator(answer),
+        hints: [`${rate}%引きは、定価の${100-rate}%を支払うという意味です。`, `$${price} \\times \\frac{${100-rate}}{100}$ を計算します。`],
+        breakdown: [
+          { question: `${rate}%引きでは、定価の何%を支払いますか。`, answer: String(100-rate), explanation: `100−${rate}=${100-rate}%です。` },
+          { question: '支払額を求める式はどれですか。', options: [`${price}×${100-rate}÷100`, `${price}×${rate}÷100`, `${price}−${rate}`], answer: `${price}×${100-rate}÷100`, explanation: '定価に、支払う割合をかけます。' },
+          { question: `${price}×${100-rate}÷100 はいくらですか。`, answer: String(answer), explanation: `${price}×${100-rate}÷100=${answer}円` }
+        ],
+        explanation: [`支払う割合は $100-${rate}=${100-rate}$%`, `$${price} \\times \\frac{${100-rate}}{100}=${answer}$`, `答えは ${answer}円`], commonMistake: '割引額を求めて終わらず、「実際に支払う金額」を答える。' };
+    }
+  },
+  {
+    id: 'original-price-01', skillId: 'percentage-discount', title: '割引前の定価', difficulty: 4, pack: 'percentage-word',
+    generate() {
+      const rate = pick([10,20,25]); const original = int(8, 30) * (rate === 25 ? 400 : 100); const paid = original*(100-rate)/100;
+      return { prompt: `ある商品を${rate}%引きで買ったところ、代金は${paid}円でした。この商品の定価はいくらですか。`, answer: original, unit: '円', evaluate: numericEvaluator(original),
+        hints: [`支払った${paid}円は、定価の${100-rate}%です。`, `定価を $x$ 円として、$\\frac{${100-rate}}{100}x=${paid}$ と置きます。`],
+        breakdown: [
+          { question: `${paid}円は定価の何%にあたりますか。`, answer: String(100-rate), explanation: `${rate}%引きなので${100-rate}%です。` },
+          { question: '定価を $x$ 円とした方程式はどれですか。', options: [`${100-rate}x÷100=${paid}`, `${rate}x÷100=${paid}`, `x-${rate}=${paid}`], answer: `${100-rate}x÷100=${paid}`, explanation: '定価の支払割合が、実際の代金です。' }
+        ],
+        explanation: [`定価を $x$ 円とする`, `$\\frac{${100-rate}}{100}x=${paid}$`, `$x=${original}$`, `答えは ${original}円`], commonMistake: '支払額に割引率を足すのではなく、支払額が定価の何%かを考える。' };
+    }
+  },
+  {
+    id: 'salt-amount-01', skillId: 'mixture-basic', title: '食塩の量を求める', difficulty: 3, pack: 'percentage-word',
+    generate() {
+      const concentration = pick([5,8,10,12,15]); const solution = int(2, 10)*100; const answer = solution*concentration/100;
+      return { prompt: `${concentration}%の食塩水${solution}gに含まれる食塩は何gですか。`, answer, unit: 'g', evaluate: numericEvaluator(answer),
+        hints: ['食塩の量＝食塩水の重さ×濃度です。', `$${solution} \\times \\frac{${concentration}}{100}$ を計算します。`],
+        breakdown: [
+          { question: '濃度を小数で表すとどれですか。', options: [String(concentration/100), String(concentration), String(100/concentration)], answer: String(concentration/100), explanation: `${concentration}%=${concentration}/100=${concentration/100}` },
+          { question: '食塩の量を求める式はどれですか。', options: [`${solution}×${concentration}÷100`, `${solution}÷${concentration}×100`, `${solution}+${concentration}`], answer: `${solution}×${concentration}÷100`, explanation: '食塩水全体に濃度をかけます。' }
+        ],
+        explanation: [`食塩の量 $=$ 食塩水の重さ $\\times$ 濃度`, `$${solution} \\times \\frac{${concentration}}{100}=${answer}$`, `答えは ${answer}g`], commonMistake: '濃度の数字をそのまま掛けず、100で割ってから使う。' };
+    }
+  },
+  {
+    id: 'salt-add-water-01', skillId: 'mixture-basic', title: '水を加えた後の濃度', difficulty: 4, pack: 'percentage-word',
+    generate() {
+      const initial = pick([200,300,400]); const concentration = pick([5,10,15]); const water = pick([100,200]); const salt = initial*concentration/100; const total = initial+water; const answer = salt/total*100;
+      if (!Number.isInteger(answer)) return this.generate();
+      return { prompt: `${concentration}%の食塩水${initial}gに水を${water}g加えました。できた食塩水の濃度は何%ですか。`, answer, unit: '%', evaluate: numericEvaluator(answer),
+        hints: ['水を加えても、食塩の量は変わりません。', `最初の食塩は $${initial} \\times \\frac{${concentration}}{100}=${salt}$g。`, `全体は $${initial}+${water}=${total}$g です。`],
+        breakdown: [
+          { question: '水を加えた後、食塩の量は何gですか。', answer: String(salt), explanation: `水には食塩がないので、食塩は${salt}gのままです。` },
+          { question: 'できた食塩水全体は何gですか。', answer: String(total), explanation: `${initial}+${water}=${total}g` },
+          { question: '濃度を求める式はどれですか。', options: [`${salt}÷${total}×100`, `${total}÷${salt}×100`, `${salt}÷${initial}×100`], answer: `${salt}÷${total}×100`, explanation: '濃度＝食塩の量÷食塩水全体×100です。' }
+        ],
+        explanation: [`食塩は $${salt}$gのまま`, `全体は $${total}$g`, `$${salt} \\div ${total} \\times 100=${answer}$`, `答えは ${answer}%`], commonMistake: '水を加えたときは食塩の量は増えず、全体の重さだけが増える。' };
+    }
+  },
+  {
+    id: 'consecutive-numbers-01', skillId: 'number-relation', title: '連続する整数', difficulty: 3, pack: 'quantity-word',
+    generate() {
+      const first = int(3, 20); const count = pick([2,3]); const sum = count === 2 ? first+(first+1) : first+(first+1)+(first+2);
+      return { prompt: `連続する${count}つの正の整数の和が${sum}です。最も小さい整数を求めなさい。`, answer: first, evaluate: numericEvaluator(first),
+        hints: ['最も小さい整数を $x$ とします。', count === 2 ? '次の整数は $x+1$ です。' : '続く整数は $x+1$, $x+2$ です。', count === 2 ? `$x+(x+1)=${sum}$ を解きます。` : `$x+(x+1)+(x+2)=${sum}$ を解きます。`],
+        breakdown: [
+          { question: '最も小さい整数を $x$ とすると、次の整数はどれですか。', options: ['$x+1$', '$2x$', '$x-1$'], answer: '$x+1$', explanation: '連続する整数は1ずつ増えます。' },
+          ...(count === 3 ? [{ question: '3番目の整数はどれですか。', options: ['$x+2$', '$2x+1$', '$x+3$'], answer: '$x+2$', explanation: '$x$から2つ先なので$x+2$です。' }] : [])
+        ],
+        explanation: [count === 2 ? `$x+(x+1)=${sum}$` : `$x+(x+1)+(x+2)=${sum}$`, `$x=${first}$`, `答えは ${first}`], commonMistake: '連続する整数を $x,2x,3x$ とせず、$x,x+1,x+2$ と表す。' };
+    }
+  },
+  {
+    id: 'simultaneous-add-01', skillId: 'simultaneous-basic', title: '加減法で連立方程式を解く', difficulty: 3,
+    generate() {
+      const x=int(1,8), y=int(1,8); const a=int(1,4), b=int(1,4), c=int(1,4);
+      const r1=a*x+b*y, r2=c*x-b*y;
+      const answer=`x=${x}, y=${y}`;
+      return { prompt:`次の連立方程式を解きなさい。<br>$$\\begin{cases}${a}x+${b}y=${r1}\\\\${c}x-${b}y=${r2}\\end{cases}$$<span class="small-note">例：x=2, y=3</span>`, answer, evaluate:pairEvaluator(x,y),
+        hints:['2つの式を足すと、yの項が消えます。',`$(${a}+${c})x=${r1+r2}$ です。`],
+        explanation:[`2式を加えて $${a+c}x=${r1+r2}$`,`$x=${x}$`,`元の式へ代入して $y=${y}$`,`答えは ${answer}`], commonMistake:'一方の文字を消した後、求めた値を元の式へ代入してもう一方を求める。' };
+    }
+  },
+  {
+    id: 'simultaneous-substitution-01', skillId: 'simultaneous-basic', title: '代入法で連立方程式を解く', difficulty: 3,
+    generate() {
+      const x=int(1,9), y=int(1,9), a=int(2,5), total=x+y, result=a*x+y;
+      const answer=`x=${x}, y=${y}`;
+      return { prompt:`次の連立方程式を解きなさい。<br>$$\\begin{cases}x+y=${total}\\\\${a}x+y=${result}\\end{cases}$$`, answer, evaluate:pairEvaluator(x,y), hints:[`1つ目の式から $y=${total}-x$ と表せます。`,`それを2つ目の式へ代入します。`], explanation:[`$y=${total}-x$`,`$${a}x+(${total}-x)=${result}$`,`$x=${x},\ y=${y}$`,`答えは ${answer}`], commonMistake:'代入する式をかっこで囲み、符号を保つ。' };
+    }
+  },
+  {
+    id: 'simultaneous-price-01', skillId: 'simultaneous-word', title: '代金と個数を連立方程式にする', difficulty: 4, pack:'quantity-word',
+    generate() {
+      const x=int(2,8), y=int(2,8), p1=pick([80,100,120]), p2=pick([150,180,200]); const count=x+y, total=p1*x+p2*y;
+      const answer=`x=${x}, y=${y}`;
+      return { prompt:`1個${p1}円の商品Aと1個${p2}円の商品Bを合わせて${count}個買い、代金は${total}円でした。A、Bをそれぞれ何個買いましたか。<br><span class="small-note">Aをx個、Bをy個として入力：x=3, y=4</span>`, answer, evaluate:pairEvaluator(x,y), hints:['個数の合計と代金の合計で、2つの式を作ります。',`$x+y=${count}$`,`$${p1}x+${p2}y=${total}$`], breakdown:[{question:'個数の合計を表す式はどれですか。',options:[`x+y=${count}`,`${p1}x+${p2}y=${count}`,`x-y=${count}`],answer:`x+y=${count}`,explanation:'AとBの個数を足すと全体の個数になります。'}], explanation:[`$\\begin{cases}x+y=${count}\\\\${p1}x+${p2}y=${total}\\end{cases}$`,`これを解いて $x=${x},\ y=${y}$`,`答えは ${answer}`], commonMistake:'個数の式と金額の式で単位を混ぜない。' };
+    }
+  },
+  {
+    id: 'sqrt-meaning-01', skillId: 'square-root-meaning', title: '平方根を答える', difficulty: 2,
+    generate() {
+      const n=int(2,12), square=n*n; const answer=`${n}, -${n}`;
+      return { prompt:`${square}の平方根をすべて答えなさい。<br><span class="small-note">例：3, -3</span>`, answer, evaluate:unorderedPairEvaluator(n,-n), hints:[`2乗して${square}になる数を考えます。`,`正の数と負の数の2つがあります。`], explanation:[`$${n}^2=${square}$`,`$(-${n})^2=${square}$`,`答えは ${answer}`], commonMistake:'「平方根」と聞かれたら、正と負の両方を答える。' };
+    }
+  },
+  {
+    id: 'sqrt-simplify-01', skillId: 'square-root-calc', title: '根号を簡単にする', difficulty: 3,
+    generate() {
+      const outside=int(2,7), inside=pick([2,3,5,6,7]); const value=outside*outside*inside; const answer=`${outside}√${inside}`;
+      return { prompt:`$\\sqrt{${value}}$ を簡単にしなさい。<br><span class="small-note">例：3√2</span>`, answer, evaluate:exactExpressionEvaluator(answer,`${outside}sqrt${inside}`), hints:[`${value}を「平方数×残り」に分けます。`,`$${value}=${outside*outside}\\times${inside}$`], explanation:[`$\\sqrt{${value}}=\\sqrt{${outside*outside}\\times${inside}}$`,`$=${outside}\\sqrt{${inside}}$`,`答えは ${answer}`], commonMistake:'根号の外へ出せるのは、平方になっている因数。' };
+    }
+  },
+  {
+    id: 'sqrt-add-01', skillId: 'square-root-calc', title: '同じ根号の項をまとめる', difficulty: 3,
+    generate() {
+      const a=int(2,8), b=int(1,7), r=pick([2,3,5,7]); const c=a-b; const answer=c===1?`√${r}`:`${c}√${r}`;
+      return { prompt:`$${a}\\sqrt{${r}}-${b}\\sqrt{${r}}$ を計算しなさい。`, answer, evaluate:exactExpressionEvaluator(answer,`${c}sqrt${r}`), hints:['根号の中が同じ項は、係数をまとめられます。'], explanation:[`$(${a}-${b})\\sqrt{${r}}$`,`$=${c}\\sqrt{${r}}$`,`答えは ${answer}`], commonMistake:'根号の中が同じか確認してから係数を計算する。' };
+    }
+  },
+  {
+    id: 'expand-binomial-01', skillId: 'expansion-basic', title: '2つの多項式を展開する', difficulty: 3,
+    generate() {
+      const a=int(1,7), b=int(1,7), sum=a+b, prod=a*b; const answer=`x^2+${sum}x+${prod}`;
+      return { prompt:`$(x+${a})(x+${b})$ を展開しなさい。<br><span class="small-note">x²は x^2 と入力できます</span>`, answer, evaluate:exactExpressionEvaluator(answer,`x²+${sum}x+${prod}`), hints:['前のxを2項へ、後ろの数も2項へ掛けます。',`中央の項は $${a}x+${b}x$ です。`], explanation:[`$x^2+${b}x+${a}x+${prod}$`,`$=x^2+${sum}x+${prod}$`,`答えは ${answer}`], commonMistake:'4つの積を書き出し、中央の同類項をまとめる。' };
+    }
+  },
+  {
+    id: 'expand-square-01', skillId: 'expansion-formula', title: '平方の公式で展開する', difficulty: 3,
+    generate() {
+      const a=int(2,9), middle=2*a, last=a*a; const answer=`x^2+${middle}x+${last}`;
+      return { prompt:`$(x+${a})^2$ を展開しなさい。`, answer, evaluate:exactExpressionEvaluator(answer,`x²+${middle}x+${last}`), hints:['$(x+a)^2=x^2+2ax+a^2$ を使います。'], explanation:[`$x^2+2\\times${a}x+${a}^2$`,`$=x^2+${middle}x+${last}$`,`答えは ${answer}`], commonMistake:'中央の項 $2ax$ を忘れない。' };
+    }
+  },
+  {
+    id: 'factor-common-01', skillId: 'factor-common', title: '共通因数でくくる', difficulty: 2,
+    generate() {
+      const g=int(2,8), a=int(2,7), b=int(1,9); const answer=`${g}(${a}x+${b})`;
+      return { prompt:`$${g*a}x+${g*b}$ を因数分解しなさい。`, answer, evaluate:exactExpressionEvaluator(answer), hints:[`2つの項に共通する${g}でくくります。`], explanation:[`$${g*a}x+${g*b}=${g}(${a}x+${b})$`,`答えは ${answer}`], commonMistake:'かっこの中を再び展開して元の式になるか確認する。' };
+    }
+  },
+  {
+    id: 'factor-sum-product-01', skillId: 'factor-formula', title: '和と積から因数分解する', difficulty: 3,
+    generate() {
+      const a=int(1,8), b=int(1,8), sum=a+b, prod=a*b; const answer=`(x+${a})(x+${b})`;
+      return { prompt:`$x^2+${sum}x+${prod}$ を因数分解しなさい。`, answer, evaluate:exactExpressionEvaluator(answer,`(x+${b})(x+${a})`), hints:[`和が${sum}、積が${prod}になる2数を探します。`,`${a}と${b}です。`], explanation:[`$x^2+${sum}x+${prod}=(x+${a})(x+${b})$`,`答えは ${answer}`], commonMistake:'中央の係数は2数の和、定数項は2数の積。' };
+    }
+  },
+  {
+    id: 'factor-difference-squares-01', skillId: 'factor-formula', title: '平方差を因数分解する', difficulty: 3,
+    generate() {
+      const a=int(2,12), sq=a*a; const answer=`(x-${a})(x+${a})`;
+      return { prompt:`$x^2-${sq}$ を因数分解しなさい。`, answer, evaluate:exactExpressionEvaluator(answer,`(x+${a})(x-${a})`), hints:['$A^2-B^2=(A-B)(A+B)$ を使います。'], explanation:[`$x^2-${a}^2=(x-${a})(x+${a})$`,`答えは ${answer}`], commonMistake:'平方の差は、同じ2項の「差」と「和」の積になる。' };
+    }
+  },
+  {
+    id: 'quadratic-factor-01', skillId: 'quadratic-basic', title: '因数分解で二次方程式を解く', difficulty: 4,
+    generate() {
+      const a=int(1,8), b=int(a+1,10), sum=a+b, prod=a*b; const answer=`${a}, ${b}`;
+      return { prompt:`$x^2-${sum}x+${prod}=0$ を解きなさい。<br><span class="small-note">例：2, 5</span>`, answer, evaluate:unorderedPairEvaluator(a,b), hints:[`積が${prod}、和が${sum}になる2数を探します。`,`$(x-${a})(x-${b})=0$ と因数分解できます。`], explanation:[`$(x-${a})(x-${b})=0$`,`$x=${a}$ または $x=${b}$`,`答えは ${answer}`], commonMistake:'積が0なら、どちらかの因数が0。解は2つとも答える。' };
+    }
+  },
+  {
+    id: 'quadratic-square-root-01', skillId: 'quadratic-basic', title: '平方根を使って二次方程式を解く', difficulty: 3,
+    generate() {
+      const a=int(2,12), sq=a*a; const answer=`${a}, -${a}`;
+      return { prompt:`$x^2=${sq}$ を解きなさい。`, answer, evaluate:unorderedPairEvaluator(a,-a), hints:['2乗して${sq}になる数は正負の2つです。'], explanation:[`$x=\\pm\\sqrt{${sq}}$`,`$x=${a},\ -${a}$`,`答えは ${answer}`], commonMistake:'平方根を取るときは±を忘れない。' };
+    }
+  },
+  {
+    id: 'quadratic-formula-01', skillId: 'quadratic-formula', title: '解の公式を使う', difficulty: 5,
+    generate() {
+      const r1=int(1,7), r2=int(r1+1,10); const b=-(r1+r2), c=r1*r2; const answer=`${r1}, ${r2}`;
+      return { prompt:`$x^2${b<0?'-':'+'}${Math.abs(b)}x+${c}=0$ を解の公式で解きなさい。`, answer, evaluate:unorderedPairEvaluator(r1,r2), invalidAnswers:[String(r1), String(r2)], hints:['$a=1$, $b='+b+'$, $c='+c+'$ を解の公式へ代入します。','判別式を先に計算します。'], explanation:[`$x=\\frac{-(${b})\\pm\\sqrt{(${b})^2-4\\times1\\times${c}}}{2}$`,`$x=${r1},\ ${r2}$`,`答えは ${answer}`], commonMistake:'係数bは符号を含めて代入する。' };
+    }
+  }
+,
+  {
+    id: 'negative-power-01', skillId: 'negative-power', title: '負の数と累乗', difficulty: 2,
+    generate() {
+      const a=int(2,9), answer=-(a*a);
+      return { prompt:`$-${a}^2$ を計算しなさい。`, answer, evaluate:numericEvaluator(answer), invalidAnswers:[String(a*a)],
+        hints:['累乗は、先に数へ作用します。',`$-${a}^2$ は $-(${a}^2)$ という意味です。`],
+        explanation:[`$-${a}^2=-(${a}\\times${a})$`,`$=${answer}$`,`答えは ${answer}`], commonMistake:'かっこがない −a² は、負の数全体を2乗するのではない。' };
+    }
+  },
+  {
+    id: 'negative-power-parentheses-01', skillId: 'negative-power', title: 'かっこを含む累乗', difficulty: 2,
+    generate() {
+      const a=int(2,9), answer=a*a;
+      return { prompt:`$(-${a})^2$ を計算しなさい。`, answer, evaluate:numericEvaluator(answer), invalidAnswers:[String(-answer)],
+        hints:['かっこの中の負の数全体を2回掛けます。'], explanation:[`$(-${a})^2=(-${a})\\times(-${a})$`,`$=${answer}$`,`答えは ${answer}`], commonMistake:'負の数を偶数回掛けると正になる。' };
+    }
+  },
+  {
+    id: 'ratio-simplify-01', skillId: 'ratio-basic', title: '比を簡単にする', difficulty: 1,
+    generate() {
+      const a=int(1,8), b=int(a+1,10), k=int(2,7), d=gcd(a,b), left=a/d, right=b/d, answer=`${left}:${right}`;
+      return { prompt:`比 ${a*k}:${b*k} を最も簡単な整数の比で表しなさい。`, answer, evaluate:ratioEvaluator(left,right), invalidAnswers:[`${a*k}:${b*k}`, `${right}:${left}`],
+        hints:['比の両方を同じ数で割ります。',`まず${k}で割れます。`], explanation:[`${a*k}:${b*k}=${a}:${b}`,`${a}:${b}=${left}:${right}`,`答えは ${answer}`], commonMistake:'比の片方だけを割らず、両方へ同じ操作をする。' };
+    }
+  },
+  {
+    id: 'ratio-value-01', skillId: 'ratio-basic', title: '比の値を求める', difficulty: 2,
+    generate() {
+      const a=int(1,9), b=int(a+1,12), answer=fractionText(a,b);
+      return { prompt:`比 ${a}:${b} の比の値を求めなさい。`, answer, evaluate:rationalEvaluator(a,b), invalidAnswers:[fractionText(b,a)],
+        hints:['比 $a:b$ の比の値は $a\\div b$ です。'], explanation:[`$${a}\\div${b}=\\frac{${a}}{${b}}$`,`答えは ${answer}`], commonMistake:'割る順序は、前の数÷後ろの数。' };
+    }
+  },
+  {
+    id: 'average-basic-01', skillId: 'average-basic', title: '平均を求める', difficulty: 1,
+    generate() {
+      const count=pick([3,4,5]), average=int(4,20); const values=[]; let sum=0;
+      for(let i=0;i<count-1;i++){ const v=int(Math.max(1,average-4),average+4); values.push(v); sum+=v; }
+      const last=average*count-sum; if(last<1) return this.generate(); values.push(last); const total=values.reduce((a,b)=>a+b,0);
+      return { prompt:`${values.join('、')} の平均を求めなさい。`, answer:average, evaluate:numericEvaluator(average), invalidAnswers:[String(total)],
+        hints:['すべての値を足し、個数で割ります。'], explanation:[`合計は $${total}$`,`$${total}\\div${count}=${average}$`,`答えは ${average}`], commonMistake:'合計だけで終わらず、データの個数で割る。' };
+    }
+  },
+  {
+    id: 'linear-fraction-02', skillId: 'linear-fraction', title: '分数を含む一次方程式', difficulty: 4,
+    generate() {
+      const denominator=pick([2,3,4,5]), right=int(2,10), add=int(1,8), x=denominator*right-add;
+      if (x <= 0) return this.generate();
+      return { prompt:`$\\frac{x+${add}}{${denominator}}=${right}$ を解きなさい。`, answer:x, evaluate:numericEvaluator(x), invalidAnswers:[String(right-add/denominator), String(right-add)],
+        hints:[`両辺に${denominator}を掛けて分母を払います。`,`$x+${add}=${denominator*right}$ です。`], explanation:[`$x+${add}=${denominator*right}$`,`$x=${x}$`,`答えは ${x}`], commonMistake:'分母を払うときは、右辺にも同じ数を掛ける。' };
+    }
+  },
+  {
+    id: 'inequality-read-01', skillId: 'inequality-basic', title: '数の範囲を不等式で表す', difficulty: 2,
+    generate() {
+      const boundary=int(-6,8), inclusive=Math.random()<.5, greater=Math.random()<.5;
+      const op=greater?(inclusive?'>=':'>'):(inclusive?'<=':'<'); const phrase=greater?(inclusive?'以上':'より大きい'):(inclusive?'以下':'より小さい'); const answer=`x${op}${boundary}`;
+      const wrong=greater?`x<${boundary}`:`x>${boundary}`;
+      return { prompt:`「$x$ は ${boundary} ${phrase}」を不等式で表しなさい。<br><span class="small-note">例：x>=3</span>`, answer, evaluate:inequalityEvaluator('x',op,boundary), invalidAnswers:[wrong],
+        hints:[inclusive?'「以上・以下」は境界を含みます。':'「より大きい・より小さい」は境界を含みません。'], explanation:[`範囲を不等式にすると $${answer.replace('>=','\\ge ').replace('<=','\\le ')}$`,`答えは ${answer}`], commonMistake:'以上・以下では等号を付け、大小の向きも確認する。' };
+    }
+  },
+  {
+    id: 'inequality-negative-01', skillId: 'inequality-solve', title: '負の数で割る一次不等式', difficulty: 4,
+    generate() {
+      const k=int(2,8), boundary=int(-5,8), rhs=-k*boundary, answer=`x>${boundary}`;
+      return { prompt:`$-${k}x<${rhs}$ を解きなさい。`, answer, evaluate:inequalityEvaluator('x','>',boundary), invalidAnswers:[`x<${boundary}`],
+        hints:[`両辺を $-${k}$ で割ります。`,'負の数で割ると、不等号の向きが逆になります。'], explanation:[`$x>${boundary}$`,`答えは ${answer}`], commonMistake:'負の数を掛ける・割るときは不等号を反転する。' };
+    }
+  },
+  {
+    id: 'simultaneous-speed-01', skillId: 'simultaneous-word', title: '速さを連立方程式で求める', difficulty: 5, pack:'speed-word',
+    generate() {
+      const walk=pick([50,60,70]), bike=walk*3, t1=int(2,5), t2=t1+int(2,4), distance=walk*t1+bike*t2;
+      const answer=`x=${walk}, y=${bike}`;
+      return { prompt:`Aさんは毎分$x$mで${t1}分、続いて自転車で毎分$y$mで${t2}分進み、合計${distance}m進みました。また、$y$は$x$の3倍です。$x,y$を求めなさい。<br><span class="small-note">x=60, y=180 のように入力</span>`, answer, evaluate:pairEvaluator(walk,bike), invalidAnswers:[`x=${bike}, y=${walk}`],
+        hints:[`距離の式は $${t1}x+${t2}y=${distance}$ です。`,'もう1つは $y=3x$ です。'], explanation:[`$\\begin{cases}${t1}x+${t2}y=${distance}\\\\y=3x\\end{cases}$`,`代入して $x=${walk},\\ y=${bike}$`,`答えは ${answer}`], commonMistake:'xとyが何の速さかを最後まで対応させる。' };
+    }
+  },
+  {
+    id: 'quadratic-rectangle-01', skillId: 'quadratic-word', title: '長方形の辺を二次方程式で求める', difficulty: 5,
+    generate() {
+      const short=int(3,12), diff=int(2,7), long=short+diff, area=short*long;
+      return { prompt:`縦より横が${diff}cm長い長方形の面積が${area}cm²です。縦の長さを求めなさい。`, answer:short, unit:'cm', evaluate:numericEvaluator(short), invalidAnswers:[String(long), String(-long)],
+        hints:[`縦を $x$ cmとすると、横は $x+${diff}$ cmです。`,`面積から $x(x+${diff})=${area}$ と置きます。`], breakdown:[{question:'縦をx cmとしたとき、横はどれですか。',options:[`x+${diff}`,`x-${diff}`,`${diff}x`],answer:`x+${diff}`,explanation:'横は縦より指定された長さだけ長い。'}], explanation:[`$x(x+${diff})=${area}$`,`$x^2+${diff}x-${area}=0$`,`$(x-${short})(x+${long})=0$`,`長さなので $x=${short}$`,`答えは ${short}`], commonMistake:'二次方程式の負の解は、長さとして不適切なので除く。' };
+    }
+  }
+
+
 ];
 
 export const getSkill = id => skills.find(skill => skill.id === id);
@@ -219,6 +753,19 @@ export const getTemplatesForSkill = id => templates.filter(template => template.
 // ブラウザの開発者コンソールと scripts/validate-problems.mjs の両方から利用できる。
 export function validateProblemBank(iterations = 300) {
   const errors = [];
+  const skillIds = new Set(skills.map(skill => skill.id));
+  if (skillIds.size !== skills.length) errors.push('技能IDが重複しています');
+  for (const skillItem of skills) {
+    for (const prerequisite of skillItem.prerequisites) {
+      if (!skillIds.has(prerequisite)) errors.push(`${skillItem.id}: 存在しない前提技能 ${prerequisite}`);
+      if (prerequisite === skillItem.id) errors.push(`${skillItem.id}: 自分自身を前提技能にしています`);
+    }
+  }
+  const templateIds = new Set(templates.map(template => template.id));
+  if (templateIds.size !== templates.length) errors.push('問題テンプレートIDが重複しています');
+  for (const template of templates) {
+    if (!skillIds.has(template.skillId)) errors.push(`${template.id}: 存在しない技能 ${template.skillId}`);
+  }
   for (const template of templates) {
     for (let i = 0; i < iterations; i += 1) {
       const problem = template.generate();
@@ -227,6 +774,14 @@ export function validateProblemBank(iterations = 300) {
         errors.push(`${template.id}: 表示上の答え「${expectedInput}」が正解判定されません`);
         break;
       }
+      for (const invalidAnswer of problem.invalidAnswers || []) {
+        if (String(invalidAnswer).replace(/\s+/g, '') === expectedInput.replace(/\s+/g, '')) continue;
+        if (problem.evaluate(String(invalidAnswer))) {
+          errors.push(`${template.id}: 典型誤答「${invalidAnswer}」を正解判定しています`);
+          break;
+        }
+      }
+      if (errors.at(-1)?.startsWith(`${template.id}: 典型誤答`)) break;
       if (!Array.isArray(problem.explanation) || problem.explanation.length === 0) {
         errors.push(`${template.id}: 解説がありません`);
         break;
