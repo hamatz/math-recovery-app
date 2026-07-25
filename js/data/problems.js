@@ -81,6 +81,45 @@ const ratioEvaluator = (left, right) => input => {
 };
 
 
+
+const coordinateSvg = ({ points = [], line = null, curve = null, xMin = -5, xMax = 5, yMin = -5, yMax = 5, labelPoints = true } = {}) => {
+  const width = 520, height = 360, pad = 42;
+  const sx = x => pad + (x - xMin) * (width - pad * 2) / (xMax - xMin);
+  const sy = y => height - pad - (y - yMin) * (height - pad * 2) / (yMax - yMin);
+  const grid = [];
+  for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x += 1) grid.push(`<line class="graph-grid" x1="${sx(x)}" y1="${pad}" x2="${sx(x)}" y2="${height-pad}"/>`);
+  const yStep = (yMax-yMin)>16 ? 2 : 1;
+  for (let y = Math.ceil(yMin/yStep)*yStep; y <= Math.floor(yMax); y += yStep) grid.push(`<line class="graph-grid" x1="${pad}" y1="${sy(y)}" x2="${width-pad}" y2="${sy(y)}"/>`);
+  const labels = [];
+  for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x += 1) if (x !== 0) labels.push(`<text class="graph-tick" x="${sx(x)}" y="${sy(0)+20}" text-anchor="middle">${x}</text>`);
+  for (let y = Math.ceil(yMin/yStep)*yStep; y <= Math.floor(yMax); y += yStep) if (y !== 0) labels.push(`<text class="graph-tick" x="${sx(0)-12}" y="${sy(y)+4}" text-anchor="end">${y}</text>`);
+  let path = '';
+  if (line) {
+    const yA=line.a*xMin+line.b, yB=line.a*xMax+line.b;
+    path += `<line class="graph-line" x1="${sx(xMin)}" y1="${sy(yA)}" x2="${sx(xMax)}" y2="${sy(yB)}"/>`;
+  }
+  if (curve) {
+    const segments=[]; let current=[];
+    for(let i=0;i<=240;i++){
+      const x=xMin+(xMax-xMin)*i/240;
+      const invalid=curve.type==='inverse' && Math.abs(x)<.12;
+      const y=invalid?NaN:(curve.type==='inverse'?curve.a/x:curve.a*x);
+      if(!invalid && Number.isFinite(y) && y>=yMin-.3 && y<=yMax+.3) current.push(`${current.length?'L':'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`);
+      else if(current.length){ segments.push(current.join(' ')); current=[]; }
+    }
+    if(current.length) segments.push(current.join(' '));
+    path += segments.map(d=>`<path class="graph-line" d="${d}" fill="none"/>`).join('');
+  }
+  const dots = points.map((p,i)=>`<g><circle class="graph-point" cx="${sx(p.x)}" cy="${sy(p.y)}" r="6"/>${labelPoints?`<text class="graph-point-label" x="${sx(p.x)+10}" y="${sy(p.y)-10}">${p.label||String.fromCharCode(65+i)}</text>`:''}</g>`).join('');
+  return `<div class="graph-wrap"><svg class="coordinate-graph" viewBox="0 0 ${width} ${height}" role="img" aria-label="座標平面"><rect class="graph-bg" x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/>${grid.join('')}<line class="graph-axis" x1="${pad}" y1="${sy(0)}" x2="${width-pad}" y2="${sy(0)}"/><line class="graph-axis" x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${height-pad}"/><text class="graph-axis-label" x="${width-pad+10}" y="${sy(0)+5}">x</text><text class="graph-axis-label" x="${sx(0)+8}" y="${pad-10}">y</text>${labels.join('')}${path}${dots}</svg></div>`;
+};
+
+const coordinateEvaluator = (x, y) => input => {
+  const value = String(input).trim().replace(/[()（）\s]/g,'').replace(/[，、]/g,',');
+  const parts = value.split(',').map(Number);
+  return parts.length === 2 && parts[0] === x && parts[1] === y;
+};
+
 export const roadmapStages = [
   { id: 'bridge', order: 0, title: '第0段階　算数から中学数学への橋渡し', description: '分数・割合・比・単位など、応用問題の前で止まりやすい土台を確認します。' },
   { id: 'calculation', order: 1, title: '第1段階　計算と方程式', description: '文字式、方程式、平方根、展開・因数分解を段階的に積み上げます。' },
@@ -145,9 +184,9 @@ export const skills = [
   skill('mixture-basic', 'calculation', '文章題・割合', '食塩水', '食塩の量を中心に整理する', ['percentage-discount'], 'available'),
 
   // 第2段階：関数と数量関係
-  skill('coordinate-basic', 'functions', '座標', '座標の基本', '点を読み、座標平面に表す', ['negative-add']),
-  skill('proportion-basic', 'functions', '比例・反比例', '比例', '表・式・グラフを結びつける', ['coordinate-basic', 'ratio-basic']),
-  skill('inverse-proportion', 'functions', '比例・反比例', '反比例', '積が一定になる関係を理解する', ['proportion-basic', 'fraction-four-operations']),
+  skill('coordinate-basic', 'functions', '座標', '座標の基本', '点を読み、座標平面に表す', ['negative-add'], 'available'),
+  skill('proportion-basic', 'functions', '比例・反比例', '比例', '表・式・グラフを結びつける', ['coordinate-basic', 'ratio-basic'], 'available'),
+  skill('inverse-proportion', 'functions', '比例・反比例', '反比例', '積が一定になる関係を理解する', ['proportion-basic', 'fraction-four-operations'], 'available'),
   skill('rate-of-change', 'functions', '一次関数', '変化の割合', 'xとyの増加量を比べる', ['coordinate-basic', 'decimal-four-operations']),
   skill('linear-function-basic', 'functions', '一次関数', '一次関数の基本', '傾き・切片・変域', ['proportion-basic', 'rate-of-change']),
   skill('line-equation', 'functions', '一次関数', '直線の式', '1点・2点・平行条件から求める', ['linear-function-basic', 'simultaneous-basic']),
@@ -740,7 +779,64 @@ export const templates = [
       return { prompt:`縦より横が${diff}cm長い長方形の面積が${area}cm²です。縦の長さを求めなさい。`, answer:short, unit:'cm', evaluate:numericEvaluator(short), invalidAnswers:[String(long), String(-long)],
         hints:[`縦を $x$ cmとすると、横は $x+${diff}$ cmです。`,`面積から $x(x+${diff})=${area}$ と置きます。`], breakdown:[{question:'縦をx cmとしたとき、横はどれですか。',options:[`x+${diff}`,`x-${diff}`,`${diff}x`],answer:`x+${diff}`,explanation:'横は縦より指定された長さだけ長い。'}], explanation:[`$x(x+${diff})=${area}$`,`$x^2+${diff}x-${area}=0$`,`$(x-${short})(x+${long})=0$`,`長さなので $x=${short}$`,`答えは ${short}`], commonMistake:'二次方程式の負の解は、長さとして不適切なので除く。' };
     }
+  },
+  {
+    id: 'coordinate-read-01', skillId: 'coordinate-basic', title: '点の座標を読む', difficulty: 1,
+    generate() {
+      const x=pick([-4,-3,-2,-1,1,2,3,4]), y=pick([-4,-3,-2,-1,1,2,3,4]);
+      return { prompt:`次の点Aの座標を答えなさい。<br>${coordinateSvg({points:[{x,y,label:'A'}]})}<span class="small-note">例：2,-3</span>`, answer:`${x},${y}`, evaluate:coordinateEvaluator(x,y), invalidAnswers:[`${y},${x}`,`${-x},${y}`], hints:['横方向の値がx座標、縦方向の値がy座標です。'], explanation:[`Aからx軸へ読むと $x=${x}$`,`Aからy軸へ読むと $y=${y}$`,`答えは ${x},${y}`], commonMistake:'x座標とy座標の順序を逆にしない。' };
+    }
+  },
+  {
+    id: 'coordinate-quadrant-01', skillId: 'coordinate-basic', title: '象限を答える', difficulty: 1,
+    generate() {
+      const quadrant=int(1,4); const signs={1:[1,1],2:[-1,1],3:[-1,-1],4:[1,-1]}[quadrant]; const x=signs[0]*int(1,4), y=signs[1]*int(1,4);
+      return { prompt:`点Aは第何象限にありますか。<br>${coordinateSvg({points:[{x,y,label:'A'}]})}`, answer:quadrant, evaluate:numericEvaluator(quadrant), invalidAnswers:[String(5-quadrant)], hints:['右上から反時計回りに第1、第2、第3、第4象限です。'], explanation:[`点Aは $(${x},${y})$`,`xとyの符号から第${quadrant}象限`,`答えは ${quadrant}`], commonMistake:'象限は右上を第1として、反時計回りに数える。' };
+    }
+  },
+  {
+    id: 'coordinate-symmetry-01', skillId: 'coordinate-basic', title: '軸対称な点', difficulty: 2,
+    generate() {
+      const x=pick([-4,-3,-2,-1,1,2,3,4]), y=pick([-4,-3,-2,-1,1,2,3,4]), axis=pick(['x','y']); const ax=axis==='y'?-x:x, ay=axis==='x'?-y:y;
+      return { prompt:`点A $(${x},${y})$ と${axis}軸について対称な点の座標を答えなさい。<br>${coordinateSvg({points:[{x,y,label:'A'}]})}`, answer:`${ax},${ay}`, evaluate:coordinateEvaluator(ax,ay), invalidAnswers:[`${-x},${-y}`,`${ay},${ax}`], hints:[`${axis}軸対称では、${axis==='x'?'y':'x'}座標の符号だけを変えます。`], explanation:[`${axis}軸について対称なので ${axis==='x'?'x座標はそのまま、y座標の符号を反転':'y座標はそのまま、x座標の符号を反転'}`,`答えは ${ax},${ay}`], commonMistake:'両方の符号を変えると原点対称になる。' };
+    }
+  },
+  {
+    id: 'proportion-value-01', skillId: 'proportion-basic', title: '比例の式から値を求める', difficulty: 2,
+    generate() {
+      const a=pick([-3,-2,-1,1,2,3]), x=pick([-4,-3,-2,2,3,4]), y=a*x;
+      return { prompt:`$y=${a===1?'':a===-1?'-':a}x$ で、$x=${x}$ のときの $y$ を求めなさい。<br>${coordinateSvg({curve:{type:'proportion',a},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer:y, evaluate:numericEvaluator(y), invalidAnswers:[String(a+x),String(x/a)], hints:['xの値を式に代入します。'], explanation:[`$y=${a}\\times(${x})$`,`$y=${y}$`,`答えは ${y}`], commonMistake:'比例ではaとxを掛ける。符号にも注意する。' };
+    }
+  },
+  {
+    id: 'proportion-constant-01', skillId: 'proportion-basic', title: '比例定数を求める', difficulty: 2,
+    generate() {
+      const a=pick([-4,-3,-2,2,3,4]), x=pick([-3,-2,-1,1,2,3]), y=a*x;
+      return { prompt:`$y$ は $x$ に比例し、$x=${x}$ のとき $y=${y}$ です。比例定数 $a$ を求めなさい。<br>${coordinateSvg({curve:{type:'proportion',a},points:[{x,y,label:'P'}],xMin:-5,xMax:5,yMin:-12,yMax:12})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String(x/y),String(x+y)], hints:['比例の式は $y=ax$。両辺をxで割ります。'], explanation:[`$a=\\frac{y}{x}=\\frac{${y}}{${x}}$`,`$a=${a}$`,`答えは ${a}`], commonMistake:'比例定数はx÷yではなく、y÷x。' };
+    }
+  },
+  {
+    id: 'proportion-table-01', skillId: 'proportion-basic', title: '表から比例の式を作る', difficulty: 3,
+    generate() {
+      const a=pick([-3,-2,2,3]), xs=[-2,-1,1,2], ys=xs.map(x=>a*x); const answer=`y=${a===1?'':a===-1?'-':a}x`;
+      return { prompt:`次の表の関係を式で表しなさい。<div class="math-table"><table><tr><th>x</th>${xs.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>y</th>${ys.map(y=>`<td>${y}</td>`).join('')}</tr></table></div><span class="small-note">例：y=2x</span>`, answer, evaluate:exactExpressionEvaluator(answer, answer.replace('y=','')), invalidAnswers:[`y=${-a}x`,`y=x+${a}`], hints:['どの組でも y÷x が同じか確認します。'], explanation:[`$\\frac{y}{x}=${a}$`,`比例定数は ${a}`,`答えは ${answer}`], commonMistake:'xとyの差ではなく、y÷xが一定になる。' };
+    }
+  },
+  {
+    id: 'inverse-value-01', skillId: 'inverse-proportion', title: '反比例の値を求める', difficulty: 3,
+    generate() {
+      const a=pick([6,8,12,18,24]), divisors=[1,2,3,4,6].filter(d=>a%d===0); const x=pick(divisors)*pick([-1,1]); const y=a/x;
+      return { prompt:`$y=\\frac{${a}}{x}$ で、$x=${x}$ のときの $y$ を求めなさい。<br>${coordinateSvg({curve:{type:'inverse',a},points:[{x,y,label:'P'}],xMin:-7,xMax:7,yMin:-12,yMax:12})}`, answer:y, evaluate:numericEvaluator(y), invalidAnswers:[String(a*x),String(x/a)], hints:['aをxで割ります。'], explanation:[`$y=${a}\\div(${x})$`,`$y=${y}$`,`答えは ${y}`], commonMistake:'反比例は掛け算ではなく、a÷x。' };
+    }
+  },
+  {
+    id: 'inverse-constant-01', skillId: 'inverse-proportion', title: '反比例の比例定数', difficulty: 3,
+    generate() {
+      const x=pick([-6,-4,-3,-2,2,3,4,6]), y=pick([-5,-4,-3,-2,2,3,4,5]), a=x*y;
+      return { prompt:`$y$ は $x$ に反比例し、点 $(${x},${y})$ を通ります。比例定数 $a$ を求めなさい。<br>${coordinateSvg({curve:{type:'inverse',a},points:[{x,y,label:'P'}],xMin:-7,xMax:7,yMin:-14,yMax:14})}`, answer:a, evaluate:numericEvaluator(a), invalidAnswers:[String(y/x),String(x+y)], hints:['反比例では $xy=a$ です。'], explanation:[`$a=xy=(${x})\\times(${y})$`,`$a=${a}$`,`答えは ${a}`], commonMistake:'反比例の比例定数はy÷xではなく、x×y。' };
+    }
   }
+
 
 
 ];
@@ -798,7 +894,7 @@ export function validateProblemBank(iterations = 300) {
         ...(problem.explanation || []),
         ...((problem.breakdown || []).flatMap(step => [step.question, step.explanation]))
       ].filter(value => typeof value === 'string');
-      const malformedMath = displayStrings.find(value => /(?:^|[^A-Za-z])imes(?:[^A-Za-z]|$)|(?:^|[^\\A-Za-z])div(?:[^A-Za-z]|$)|\t+imes/.test(value));
+      const malformedMath = displayStrings.find(value => /(?:^|[^A-Za-z])imes(?:[^A-Za-z]|$)|(?:^|[^\\A-Za-z])div(?:[^A-Za-z]|$)|\t+imes/.test(value.replace(/<[^>]*>/g, '')));
       if (malformedMath) {
         errors.push(`${template.id}: 数式コマンドが崩れています「${malformedMath}」`);
         break;
