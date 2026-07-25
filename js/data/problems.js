@@ -1587,6 +1587,73 @@ export const templates = [
   }
 
   ,{
+    id:'similarity-shadow-building-01', skillId:'similarity-basic', title:'影から建物の高さを求める', difficulty:4, pack:'similarity-word',
+    generate(){
+      const scale=pick([2,3,4]), personHeight=pick([120,140,150,160]), personShadow=pick([60,70,80]), buildingShadow=personShadow*scale, answer=personHeight*scale;
+      const diagram=geometrySvg({points:[{id:'A',x:70,y:275},{id:'B',x:70,y:210},{id:'C',x:190,y:275},{id:'D',x:290,y:275},{id:'E',x:290,y:75},{id:'F',x:470,y:275}],segments:[['A','B'],['A','C'],['B','C','geometry-highlight'],['D','E'],['D','F'],['E','F','geometry-highlight']],rightAngles:[['A','B','C'],['D','E','F']],viewBox:[0,0,540,340]});
+      return {prompt:`${diagram}同じ時刻に、身長${personHeight}cmの人の影が${personShadow}cm、建物の影が${buildingShadow}cmでした。地面は水平で、太陽の光は平行に差しています。建物の高さを求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[buildingShadow-personShadow,buildingShadow/personShadow,personHeight+buildingShadow],hints:['人と影、建物と影でできる2つの直角三角形は相似です。','高さの比と影の長さの比は等しくなります。'],breakdown:[{question:'2つの三角形が相似になる理由として最も適切なものはどれですか。',options:['どちらも直角をもち、太陽光の角も等しいから','影の長さが等しいから','建物と人の高さが等しいから'],answer:'どちらも直角をもち、太陽光の角も等しいから',explanation:'2組の角がそれぞれ等しいため相似です。'},{question:`建物の影は、人の影の何倍ですか。`,answer:String(scale),explanation:`${buildingShadow} ÷ ${personShadow} = ${scale}`},{question:`建物の高さは、人の身長の何倍になりますか。`,answer:String(scale),explanation:'相似なので、対応する長さは同じ倍率になります。'},{question:`${personHeight} × ${scale} はいくつですか。`,answer:String(answer),explanation:`${personHeight} × ${scale} = ${answer}cm`}],explanation:[`影の比は $${buildingShadow}:${personShadow}=${scale}:1$`,`高さも同じ比なので $${personHeight}\\times${scale}=${answer}$`,`答えは ${answer}cm`],commonMistake:'影の長さを足し引きせず、相似な図形の対応する長さの比を使う。'};
+    }
+  },
+  {
+    id:'similarity-map-scale-01', skillId:'similarity-basic', title:'縮尺図から実際の距離を求める', difficulty:3, pack:'similarity-word',
+    generate(){
+      const denominator=pick([10000,20000,25000,50000]), mapCm=pick([2,3,4,5,6]), actualCm=mapCm*denominator, answer=actualCm/100000;
+      return {prompt:`ある地図の縮尺は1:${denominator}です。地図上でA駅からB駅までの長さを測ると${mapCm}cmでした。実際の距離は何kmですか。`,answer,unit:'km',evaluate:numericEvaluator(answer),invalidAnswers:[mapCm*denominator/1000,mapCm/denominator,mapCm*denominator],hints:['縮尺1:nは、地図上1cmが実際にはn cmという意味です。','最後にcmをkmへ直します。'],breakdown:[{question:`地図上1cmは、実際には何cmですか。`,answer:String(denominator),explanation:`縮尺1:${denominator}なので、実際は${denominator}cmです。`},{question:`地図上${mapCm}cmは、実際には何cmですか。`,answer:String(actualCm),explanation:`${mapCm} × ${denominator} = ${actualCm}cm`},{question:'100000cmは何kmですか。',answer:'1',explanation:'100cm=1m、1000m=1kmなので、100000cm=1kmです。'},{question:`${actualCm}cmは何kmですか。`,answer:String(answer),explanation:`${actualCm} ÷ 100000 = ${answer}km`}],explanation:[`実際の長さは $${mapCm}\\times${denominator}=${actualCm}$cm`,`$${actualCm}\\div100000=${answer}$km`,`答えは ${answer}km`],commonMistake:'縮尺を掛けた後、cmからkmへの単位変換を忘れない。'};
+    }
+  },
+  {
+    id:'similarity-river-width-01', skillId:'similarity-basic', title:'相似を使って川幅を測る', difficulty:5, pack:'similarity-word',
+    generate(){
+      const small=pick([3,4,5,6]), base=pick([4,5,6,8]), factor=pick([2,3,4]), large=base*factor, answer=small*factor;
+      return {prompt:`川岸の点Aの正面に、対岸の木Pがあります。岸に沿ってAからBまで${large}m進み、Bから岸に垂直な方向へ${small}m進んだ点をDとします。さらに岸に沿ってBからCまで${base}m戻ったところ、P・C・Dが一直線上に並びました。$AB:BC=${large}:${base}$ のとき、川幅APを求めなさい。`,answer,unit:'m',evaluate:numericEvaluator(answer),invalidAnswers:[small,answer/factor,large+base],hints:['平行なAPとBD、一直線上の条件から2つの三角形が相似になります。',`$AP:BD=BC:AB$ ではなく、図の対応を確認します。`],breakdown:[{question:`ABはBCの何倍ですか。`,answer:String(factor),explanation:`${large} ÷ ${base} = ${factor}`},{question:'相似な三角形で、川幅APに対応する長さはどれですか。',options:['BD','AB','BC'],answer:'BD',explanation:'どちらも岸に垂直な辺です。'},{question:`大きい三角形の倍率が${factor}倍なら、対応する高さも何倍ですか。`,answer:String(factor),explanation:'相似な図形では、対応する辺は同じ倍率です。'},{question:`BDが${small}mのとき、APを求めなさい。`,answer:String(small*factor),explanation:`${small} × ${factor} = ${small*factor}m`}],explanation:[`$AB:BC=${large}:${base}=${factor}:1$`,`対応する高さも${factor}:1`,`$AP=${small}\\times${factor}=${small*factor}$`,`答えは ${small*factor}m`],commonMistake:'対応する辺を先に確認し、横の倍率を縦の長さにも使う。'};
+    }
+  },
+  {
+    id:'circle-diameter-angle-01', skillId:'circle-basic', title:'直径に対する円周角', difficulty:3, pack:'circle-word',
+    generate(){
+      const diagram=geometrySvg({points:[{id:'O',x:260,y:175},{id:'A',x:95,y:175},{id:'B',x:425,y:175},{id:'P',x:260,y:38}],segments:[['A','B'],['A','P'],['P','B']],circles:[{cx:260,cy:175,r:165}],viewBox:[0,0,520,350]});
+      const choices=[{id:'A',label:'45°'},{id:'B',label:'90°'},{id:'C',label:'120°'},{id:'D',label:'180°'}];
+      return {prompt:`${diagram}ABは円Oの直径で、Pは円周上の点です。$\\angle APB$の大きさを選びなさい。`,choices,answer:'B',evaluate:choiceEvaluator(['B']),invalidAnswers:['A','C','D'],hints:['直径ABに対する中心角は180°です。','同じ弧に対する円周角は中心角の半分です。'],breakdown:[{question:'直径ABに対する中心角∠AOBは何度ですか。',answer:'180',explanation:'A・O・Bは一直線上にあります。'},{question:'円周角は、同じ弧に対する中心角の何分の1ですか。',options:['2分の1','2倍','同じ'],answer:'2分の1',explanation:'円周角は中心角の半分です。'},{question:'180÷2はいくつですか。',answer:'90',explanation:'180÷2=90°'}],explanation:['直径に対する中心角は180°','$180\\div2=90$','答えは B'],commonMistake:'直径を見つけたら、その直径に対する円周角は90°になる。'};
+    }
+  },
+  {
+    id:'circle-cyclic-quadrilateral-01', skillId:'circle-basic', title:'円に内接する四角形', difficulty:4, pack:'circle-word',
+    generate(){
+      const angle=pick([68,72,76,84,95,102,108]), answer=180-angle;
+      return {prompt:`四角形ABCDは円に内接しています。$\\angle A=${angle}°$ のとき、向かい合う角$\\angle C$を求めなさい。`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[angle,360-angle,90-angle],hints:['円に内接する四角形では、向かい合う角の和が180°です。'],breakdown:[{question:'円に内接する四角形の向かい合う角の和は何度ですか。',answer:'180',explanation:'内接四角形の性質です。'},{question:`∠Cを求める式はどれですか。`,options:[`180−${angle}`,`360−${angle}`,`${angle}÷2`],answer:`180−${angle}`,explanation:'向かい合う角の和が180°だからです。'},{question:`180−${angle}はいくつですか。`,answer:String(answer),explanation:`180−${angle}=${answer}°`}],explanation:[`$\\angle A+\\angle C=180°$`,`$\\angle C=180-${angle}=${answer}°$`,`答えは ${answer}°`],commonMistake:'四角形全体の360°ではなく、円に内接する四角形の向かい合う角は180°。'};
+    }
+  },
+  {
+    id:'circle-two-tangents-01', skillId:'circle-basic', title:'同じ点から引いた接線', difficulty:4, pack:'circle-word',
+    generate(){
+      const answer=pick([5,6,7,8,9,12]);
+      const diagram=geometrySvg({points:[{id:'O',x:210,y:175},{id:'A',x:350,y:95},{id:'B',x:350,y:255},{id:'P',x:465,y:175}],segments:[['O','A'],['O','B'],['A','P','geometry-highlight'],['B','P','geometry-highlight']],circles:[{cx:210,cy:175,r:160}],rightAngles:[['A','O','P'],['B','O','P']],viewBox:[0,0,540,350]});
+      return {prompt:`${diagram}円Oの外部の点Pから、円に接する2本の線分PA、PBを引きました。$PA=${answer}$cmのとき、PBの長さを求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[answer*2,answer/2,0],hints:['円の外部の同じ点から引いた2本の接線の長さは等しくなります。'],breakdown:[{question:'PAとPBに共通しているものはどれですか。',options:['同じ外部の点Pから円へ引いた接線','同じ半径','円の直径'],answer:'同じ外部の点Pから円へ引いた接線',explanation:'2本とも点Pから円へ引いた接線です。'},{question:'同じ外部の点から引いた接線の長さの関係はどれですか。',options:['等しい','一方が2倍','和が半径になる'],answer:'等しい',explanation:'接線の長さの定理によりPA=PBです。'},{question:`PA=${answer}cmならPBは何cmですか。`,answer:String(answer),explanation:`PB=PA=${answer}cm`}],explanation:['同じ外部の点から引いた2本の接線は等しい',`$PB=PA=${answer}$`,`答えは ${answer}cm`],commonMistake:'図の傾きや見た目ではなく、同じ点から引いた接線の性質を使う。'};
+    }
+  },
+  {
+    id:'pythagorean-ladder-01', skillId:'pythagorean-basic', title:'壁にかけたはしご', difficulty:4, pack:'pythagorean-word',
+    generate(){
+      const [ground,height,ladder]=pick([[3,4,5],[5,12,13],[8,15,17],[6,8,10]]);
+      return {prompt:`長さ${ladder}mのはしごを垂直な壁に立てかけたところ、はしごの下端は壁から${ground}m離れていました。はしごの上端は地面から何mの高さにありますか。`,answer:height,unit:'m',evaluate:numericEvaluator(height),invalidAnswers:[ladder-ground,ladder+ground,Math.sqrt(ladder*ladder+ground*ground)],hints:['壁と地面は垂直なので、はしごを斜辺とする直角三角形です。','高さの2乗＝はしごの2乗−地面の距離の2乗です。'],breakdown:[{question:'直角三角形の斜辺にあたるものはどれですか。',options:['はしご','壁に沿った高さ','壁から下端までの距離'],answer:'はしご',explanation:'直角の向かい側にある最も長い辺がはしごです。'},{question:`高さをx mとすると、式はどれですか。`,options:[`x²+${ground}²=${ladder}²`,`x²=${ladder}²+${ground}²`,`x+${ground}=${ladder}`],answer:`x²+${ground}²=${ladder}²`,explanation:'直角をはさむ2辺の2乗の和が斜辺の2乗です。'},{question:`x²=${ladder*ladder}-${ground*ground}はいくつですか。`,answer:String(height*height),explanation:`${ladder*ladder}-${ground*ground}=${height*height}`},{question:`x²=${height*height}のとき、長さxはいくつですか。`,answer:String(height),explanation:`長さなのでx=${height}mです。`}],explanation:[`$x^2+${ground}^2=${ladder}^2$`,`$x^2=${ladder*ladder}-${ground*ground}=${height*height}$`,`$x=${height}$`,`答えは ${height}m`],commonMistake:'はしごが斜辺なので、斜辺の2乗から地面側の辺の2乗を引く。'};
+    }
+  },
+  {
+    id:'pythagorean-cuboid-diagonal-01', skillId:'pythagorean-basic', title:'直方体の対角線', difficulty:5, pack:'pythagorean-word',
+    generate(){
+      const [a,b,base,c,answer]=pick([[3,4,5,12,13],[6,8,10,24,26],[5,12,13,84,85]]);
+      return {prompt:`縦${a}cm、横${b}cm、高さ${c}cmの直方体があります。1つの頂点から最も遠い頂点までの直線距離を求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[a+b+c,base+c,Math.sqrt(a*a+b*b+c*c*c)],hints:['まず底面の対角線を求めます。','底面の対角線と高さで、もう1つの直角三角形ができます。'],breakdown:[{question:`底面の対角線の2乗はどれですか。`,options:[`${a}²+${b}²`,`${a}+${b}`,`${a}²−${b}²`],answer:`${a}²+${b}²`,explanation:'底面は長方形なので三平方の定理を使います。'},{question:`底面の対角線は何cmですか。`,answer:String(base),explanation:`√(${a*a}+${b*b})=${base}cm`},{question:`空間対角線をdとすると、式はどれですか。`,options:[`d²=${base}²+${c}²`,`d=${base}+${c}`,`d²=${c}²−${base}²`],answer:`d²=${base}²+${c}²`,explanation:'底面対角線と高さが直角をはさむ2辺です。'},{question:`dの長さを求めなさい。`,answer:String(answer),explanation:`d=√(${base*base}+${c*c})=${answer}cm`}],explanation:[`底面対角線は $\\sqrt{${a}^2+${b}^2}=${base}$`,`空間対角線は $\\sqrt{${base}^2+${c}^2}=${answer}$`,`答えは ${answer}cm`],commonMistake:'3辺を足さず、底面と空間で三平方の定理を2回使う。'};
+    }
+  },
+  {
+    id:'pythagorean-surface-shortest-01', skillId:'pythagorean-basic', title:'展開図上の最短距離', difficulty:5, pack:'pythagorean-word',
+    generate(){
+      const [a,b,h,answer]=pick([[2,3,12,13],[3,5,15,17],[4,5,12,15]]), width=a+b;
+      return {prompt:`縦${a}cm、横${b}cm、高さ${h}cmの直方体があります。隣り合う2つの側面を通って、ある頂点から反対側の頂点まで表面上を最短で進みます。2つの側面を開いて1枚の長方形にしたとき、その横は${a}+${b}cmになります。最短距離を求めなさい。`,answer,unit:'cm',evaluate:numericEvaluator(answer),invalidAnswers:[a+b+h,width+h,a*b*h],hints:['隣り合う2面を開くと、横(a+b)cm、縦h cmの長方形になります。','最短経路は、その長方形の対角線です。'],breakdown:[{question:`2つの側面を開いた長方形の横の長さは何cmですか。`,answer:String(width),explanation:`${a}+${b}=${width}cm`},{question:'表面上の最短経路は、展開した長方形のどの線ですか。',options:['対角線','周の半分','縦と横の和'],answer:'対角線',explanation:'平面上の2点間の最短距離は直線です。'},{question:`最短距離をdとすると、式はどれですか。`,options:[`d²=${width}²+${h}²`,`d=${width}+${h}`,`d²=${h}²−${width}²`],answer:`d²=${width}²+${h}²`,explanation:'長方形の対角線に三平方の定理を使います。'},{question:`dを求めなさい。`,answer:String(answer),explanation:`d=√(${width*width}+${h*h})=${answer}cm`}],explanation:[`展開後の横は $${a}+${b}=${width}$cm`,`$d^2=${width}^2+${h}^2=${answer*answer}$`,`$d=${answer}$`,`答えは ${answer}cm`],commonMistake:'直方体の辺をそのまま足さず、通る面を開いて平面の対角線にする。'};
+    }
+  }
+
+  ,{
     id:'counting-outfits-01', skillId:'counting-basic', title:'組み合わせを積で数える', difficulty:1,
     generate(){
       const tops=int(2,5), bottoms=int(2,4), answer=tops*bottoms;
