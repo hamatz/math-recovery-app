@@ -7,6 +7,12 @@ const numericEvaluator = expected => input => {
   return Number.isFinite(value) && Math.abs(value - expected) < 1e-9;
 };
 
+const choiceEvaluator = expectedIds => input => {
+  const expected = [...expectedIds].map(String).sort();
+  const actual = String(input).trim().split(/[，,、;\s]+/).filter(Boolean).map(v => v.toUpperCase()).sort();
+  return actual.length === expected.length && actual.every((value, index) => value === expected[index]);
+};
+
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 const fractionText = (numerator, denominator) => {
   const sign = denominator < 0 ? -1 : 1;
@@ -142,6 +148,48 @@ const coordinateEvaluator = (x, y) => input => {
   return parts.length === 2 && parts[0] === x && parts[1] === y;
 };
 
+
+const textEvaluator = (...accepted) => input => {
+  const value = String(input).trim().replace(/\s+/g, '').replace(/[，、]/g, ',');
+  return accepted.map(item => String(item).replace(/\s+/g, '').replace(/[，、]/g, ',')).includes(value);
+};
+
+const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], parallels = [], rightAngles = [], labels = true, viewBox = [0, 0, 520, 340] }) => {
+  const [vx, vy, vw, vh] = viewBox;
+  const byId = Object.fromEntries(points.map(point => [point.id, point]));
+  const line = (aId, bId, className = 'geometry-line') => {
+    const a = byId[aId], b = byId[bId];
+    return `<line class="${className}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  };
+  const segmentMarkup = segments.map(([a,b,cls]) => line(a,b,cls || 'geometry-line')).join('');
+  const rayMarkup = rays.map(([a,b]) => {
+    const p=byId[a], q=byId[b], dx=q.x-p.x, dy=q.y-p.y, len=Math.hypot(dx,dy)||1;
+    const ex=q.x+dx/len*55, ey=q.y+dy/len*55;
+    return `<line class="geometry-line" x1="${p.x}" y1="${p.y}" x2="${ex}" y2="${ey}" marker-end="url(#geo-arrow)"/>`;
+  }).join('');
+  const pointMarkup = points.map(point => `<g><circle class="geometry-point" cx="${point.x}" cy="${point.y}" r="4"/>${labels ? `<text class="geometry-label" x="${point.x+(point.dx??10)}" y="${point.y+(point.dy??-10)}">${point.label || point.id}</text>` : ''}</g>`).join('');
+  const markMarkup = marks.map(([aId,bId,count=1]) => {
+    const a=byId[aId], b=byId[bId], mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy)||1, nx=-dy/len, ny=dx/len;
+    return Array.from({length:count},(_,i)=>{const off=(i-(count-1)/2)*7;return `<line class="geometry-mark" x1="${mx+dx/len*off-nx*7}" y1="${my+dy/len*off-ny*7}" x2="${mx+dx/len*off+nx*7}" y2="${my+dy/len*off+ny*7}"/>`;}).join('');
+  }).join('');
+  const parallelMarkup = parallels.map(([aId,bId,count=1]) => {
+    const a=byId[aId], b=byId[bId], mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len, nx=-uy, ny=ux;
+    return Array.from({length:count},(_,i)=>{const off=(i-(count-1)/2)*9;const cx=mx+ux*off,cy=my+uy*off;return `<path class="geometry-parallel" d="M ${cx-ux*8-nx*5} ${cy-uy*8-ny*5} L ${cx} ${cy} L ${cx-ux*8+nx*5} ${cy-uy*8+ny*5}"/>`;}).join('');
+  }).join('');
+  const rightMarkup = rightAngles.map(([vertexId,aId,bId]) => {
+    const v=byId[vertexId], a=byId[aId], b=byId[bId];
+    const norm=(p)=>{const dx=p.x-v.x,dy=p.y-v.y,l=Math.hypot(dx,dy)||1;return [dx/l,dy/l]};
+    const [u1,u2]=norm(a), [w1,w2]=norm(b), size=16;
+    const p1=[v.x+u1*size,v.y+u2*size], p2=[p1[0]+w1*size,p1[1]+w2*size], p3=[v.x+w1*size,v.y+w2*size];
+    return `<path class="geometry-right" d="M ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} L ${p3[0]} ${p3[1]}"/>`;
+  }).join('');
+  const arcMarkup = arcs.map(({cx,cy,r,start,end,label,labelX,labelY,className='geometry-arc'}) => {
+    const rad=d=>d*Math.PI/180, x1=cx+r*Math.cos(rad(start)), y1=cy+r*Math.sin(rad(start)), x2=cx+r*Math.cos(rad(end)), y2=cy+r*Math.sin(rad(end)), large=Math.abs(end-start)>180?1:0, sweep=end>start?1:0;
+    return `<path class="${className}" d="M ${x1} ${y1} A ${r} ${r} 0 ${large} ${sweep} ${x2} ${y2}"/>${label?`<text class="geometry-angle-label" x="${labelX}" y="${labelY}">${label}</text>`:''}`;
+  }).join('');
+  return `<div class="geometry-wrap"><svg class="geometry-diagram" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="図形問題の図"><defs><marker id="geo-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="geometry-arrow"/></marker></defs><rect class="geometry-bg" x="8" y="8" width="${vw-16}" height="${vh-16}" rx="18"/>${segmentMarkup}${rayMarkup}${arcMarkup}${rightMarkup}${markMarkup}${parallelMarkup}${pointMarkup}</svg></div>`;
+};
+
 export const roadmapStages = [
   { id: 'bridge', order: 0, title: '第0段階　算数から中学数学への橋渡し', description: '分数・割合・比・単位など、応用問題の前で止まりやすい土台を確認します。' },
   { id: 'calculation', order: 1, title: '第1段階　計算と方程式', description: '文字式、方程式、平方根、展開・因数分解を段階的に積み上げます。' },
@@ -218,12 +266,12 @@ export const skills = [
   skill('patterns-sequences', 'functions', '規則性', '数列・規則性', 'n番目を式で表す', ['literal-expression', 'linear-function-basic'], 'available'),
 
   // 第3段階：図形・確率・データ
-  skill('angle-basic', 'geometry', '角度', '基本図形と角度', '対頂角、平行線、内角・外角', ['negative-add']),
+  skill('angle-basic', 'geometry', '角度', '基本図形と角度', '対頂角、平行線、内角・外角', ['negative-add'], 'available'),
   skill('construction-basic', 'geometry', '作図', '基本作図', '垂直二等分線・角の二等分線・垂線', ['angle-basic']),
   skill('area-volume', 'geometry', '面積・体積', '面積・体積・空間図形', '公式、展開図、表面積と体積', ['decimal-four-operations', 'unit-conversion']),
-  skill('congruence-basic', 'geometry', '合同', '合同条件', '対応する辺・角と3つの合同条件', ['angle-basic']),
-  skill('proof-foundation', 'geometry', '証明', '証明の基礎', '仮定・結論・根拠を区別する', ['congruence-basic', 'literal-expression']),
-  skill('triangle-quadrilateral', 'geometry', '図形の性質', '三角形・四角形の性質', '二等辺三角形と平行四辺形', ['proof-foundation']),
+  skill('congruence-basic', 'geometry', '合同', '合同条件', '対応する辺・角と3つの合同条件', ['angle-basic'], 'available'),
+  skill('proof-foundation', 'geometry', '証明', '証明の基礎', '仮定・結論・根拠を区別する', ['congruence-basic', 'literal-expression'], 'available'),
+  skill('triangle-quadrilateral', 'geometry', '図形の性質', '三角形・四角形の性質', '二等辺三角形と平行四辺形', ['proof-foundation'], 'available'),
   skill('similarity-basic', 'geometry', '相似', '相似条件と相似比', '対応、線分比、面積比', ['proof-foundation', 'ratio-basic']),
   skill('circle-basic', 'geometry', '円', '円周角と接線', '中心角、円周角、接線の性質', ['angle-basic', 'proof-foundation']),
   skill('pythagorean-basic', 'geometry', '三平方', '三平方の定理', '平面・空間・座標の長さ', ['square-root-calc', 'area-volume']),
@@ -1000,7 +1048,7 @@ export const templates = [
       const base=pick([2,3,4,5,6]), height=pick([2,3,4,5,6]), x0=int(-3,1), y0=int(-3,1), area=base*height/2;
       const points=[{x:x0,y:y0,label:'A'},{x:x0+base,y:y0,label:'B'},{x:x0,y:y0+height,label:'C'}];
       return { prompt:`座標平面上の3点 A$(${x0},${y0})$、B$(${x0+base},${y0})$、C$(${x0},${y0+height})$ を頂点とする三角形ABCの面積を求めなさい。<br>${coordinateSvg({points,xMin:-5,xMax:8,yMin:-5,yMax:8})}`, answer:area, evaluate:numericEvaluator(area), invalidAnswers:[String(base*height),String(base+height)],
-        hints:['ABは水平、ACは垂直なので直角三角形です。','底辺×高さ÷2を使います。'], explanation:[`底辺ABは ${base}、高さACは ${height}`,`$${base}\\times${height}\\div2=${area}$`,`答えは ${area}`], commonMistake:'長方形の面積のままにせず、三角形なので2で割る。' };
+        hints:['ABは水平、ACは垂直なので直角三角形です。','底辺×高さ÷2を使います。'], explanation:[`底辺ABは ${base}、高さACは ${height}`,`$${base}\\times${height}\\\div2=${area}$`,`答えは ${area}`], commonMistake:'長方形の面積のままにせず、三角形なので2で割る。' };
     }
   },
   {
@@ -1093,6 +1141,112 @@ export const templates = [
       return { prompt:`次の表で、番号を$n$、個数を$y$とします。$y$を$n$の式で表しなさい。<br>${tableHtml(ns,vals)}<span class="small-note">例：3n+1</span>`, answer, evaluate:exactExpressionEvaluator(answer,`y=${answer}`), invalidAnswers:[`${b}n+${a}`,`${a}n`], hints:['nが1増えるとき、yがいくつ増えるかを見ます。','n=0まで戻した値が定数項です。'], explanation:[`1増えるごとに ${a} 増えるので、nの係数は ${a}`,`$n=1$ のとき ${a}+b=${vals[0]}$ より定数項は ${b}`,`答えは ${answer}`], commonMistake:'最初の表の値をそのまま定数項にしない。増え方と開始位置を分ける。' };
     }
   }
+,
+  {
+    id: 'angle-vertical-01', skillId: 'angle-basic', title: '対頂角', difficulty: 1,
+    generate() {
+      const angle=pick([35,40,45,50,55,65,70]);
+      const svg=geometrySvg({points:[{id:'A',x:95,y:65,dx:-20,dy:-12},{id:'B',x:425,y:275},{id:'C',x:425,y:65},{id:'D',x:95,y:275},{id:'O',x:260,y:170,dx:8,dy:-12}],segments:[['A','B'],['C','D']],arcs:[{cx:260,cy:170,r:44,start:212,end:328,label:`${angle}°`,labelX:238,labelY:218},{cx:260,cy:170,r:44,start:32,end:148,label:'x°',labelX:248,labelY:135}]});
+      return {prompt:`2本の直線が点Oで交わっています。図の$x$を求めなさい。<br>${svg}`,answer:angle,unit:'°',evaluate:numericEvaluator(angle),invalidAnswers:[180-angle,90-angle],hints:['向かい合う角は対頂角です。','対頂角の大きさは等しくなります。'],explanation:['向かい合う2つの角は対頂角','対頂角は等しい',`$x=${angle}$`,`答えは ${angle}°`],commonMistake:'隣り合う角の和180°を使う問題ではなく、向かい合う対頂角をそのまま等しいと見る。'};
+    }
+  },
+  {
+    id: 'angle-parallel-corresponding-01', skillId: 'angle-basic', title: '平行線の同位角', difficulty: 2,
+    generate() {
+      const angle=pick([40,45,50,55,60,65,70]);
+      const svg=geometrySvg({points:[{id:'A',label:'',x:60,y:90},{id:'B',label:'',x:460,y:90},{id:'C',label:'',x:60,y:250},{id:'D',label:'',x:460,y:250},{id:'E',label:'',x:165,y:35},{id:'F',label:'',x:350,y:310}],segments:[['A','B'],['C','D'],['E','F']],parallels:[['A','B',1],['C','D',1]],labels:false,arcs:[{cx:200,cy:90,r:35,start:0,end:56,label:`${angle}°`,labelX:225,labelY:78},{cx:297,cy:250,r:35,start:0,end:56,label:'x°',labelX:325,labelY:238}]});
+      return {prompt:`2本の直線は平行です。図の$x$を求めなさい。<br>${svg}`,answer:angle,unit:'°',evaluate:numericEvaluator(angle),invalidAnswers:[180-angle],hints:['2つの角は、平行線を横切る直線の同じ位置にあります。','同位角は等しくなります。'],explanation:['平行線の同位角は等しい',`$x=${angle}$`,`答えは ${angle}°`],commonMistake:'同位角か、同側内角かを位置で確認する。同側内角なら和が180°。'};
+    }
+  },
+  {
+    id: 'angle-triangle-sum-01', skillId: 'angle-basic', title: '三角形の内角', difficulty: 2,
+    generate() {
+      const a=pick([35,40,45,50,55,60]), b=pick([45,50,55,60,65,70]); const answer=180-a-b;
+      const svg=geometrySvg({points:[{id:'A',x:260,y:45,dx:8,dy:-8},{id:'B',x:85,y:285,dx:-20,dy:18},{id:'C',x:435,y:285,dx:8,dy:18}],segments:[['A','B'],['B','C'],['C','A']],arcs:[{cx:85,cy:285,r:38,start:306,end:360,label:`${a}°`,labelX:115,labelY:268},{cx:435,cy:285,r:38,start:180,end:234,label:`${b}°`,labelX:370,labelY:268},{cx:260,cy:45,r:38,start:54,end:126,label:'x°',labelX:250,labelY:98}]});
+      return {prompt:`三角形ABCで、図の$x$を求めなさい。<br>${svg}`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[a+b,360-a-b],hints:['三角形の3つの内角の和は180°です。',`$x=${180}-${a}-${b}$ と考えます。`],explanation:[`$x+${a}+${b}=180$`,`$x=${answer}$`,`答えは ${answer}°`],commonMistake:'四角形の360°ではなく、三角形の内角の和180°を使う。'};
+    }
+  },
+  {
+    id: 'angle-exterior-01', skillId: 'angle-basic', title: '三角形の外角', difficulty: 3,
+    generate() {
+      const a=pick([35,40,45,50,55]), b=pick([50,55,60,65,70]), answer=a+b;
+      const svg=geometrySvg({points:[{id:'A',x:255,y:45},{id:'B',x:90,y:275},{id:'C',x:390,y:275},{id:'D',x:485,y:275}],segments:[['A','B'],['B','C'],['C','A'],['C','D']],arcs:[{cx:90,cy:275,r:38,start:306,end:360,label:`${a}°`,labelX:118,labelY:258},{cx:255,cy:45,r:38,start:54,end:126,label:`${b}°`,labelX:245,labelY:98},{cx:390,cy:275,r:40,start:306,end:360,label:'x°',labelX:418,labelY:257}]});
+      return {prompt:`三角形ABCの辺BCをDまで延長しました。外角$x$を求めなさい。<br>${svg}`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[180-a-b,180-answer],hints:['三角形の外角は、それと隣り合わない2つの内角の和です。'],explanation:[`外角は離れた2つの内角の和`,`$x=${a}+${b}=${answer}$`,`答えは ${answer}°`],commonMistake:'外角と隣の内角を足す方法でも解けるが、離れた2内角の和を使うと早い。'};
+    }
+  },
+  {
+    id: 'polygon-interior-sum-01', skillId: 'angle-basic', title: '多角形の内角の和', difficulty: 3,
+    generate() {
+      const n=pick([5,6,7,8,9,10]), answer=(n-2)*180;
+      return {prompt:`${n}角形の内角の和を求めなさい。`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[n*180,(n-1)*180,360],hints:['1つの頂点から対角線を引き、三角形に分けます。',`${n}角形は${n-2}個の三角形に分けられます。`],explanation:[`三角形の個数は $${n}-2=${n-2}$`,`$(${n}-2)\\times180=${answer}$`,`答えは ${answer}°`],commonMistake:'辺の数nにそのまま180を掛けず、三角形の個数n−2を使う。'};
+    }
+  },
+  {
+    id: 'triangle-isosceles-angle-01', skillId: 'triangle-quadrilateral', title: '二等辺三角形の底角', difficulty: 2,
+    generate() {
+      const top=pick([40,50,60,70,80]), answer=(180-top)/2;
+      const svg=geometrySvg({points:[{id:'A',x:260,y:40},{id:'B',x:95,y:285},{id:'C',x:425,y:285}],segments:[['A','B'],['B','C'],['C','A']],marks:[['A','B',1],['A','C',1]],arcs:[{cx:260,cy:40,r:40,start:56,end:124,label:`${top}°`,labelX:244,labelY:95},{cx:95,cy:285,r:38,start:306,end:360,label:'x°',labelX:125,labelY:267}]});
+      return {prompt:`$AB=AC$ の二等辺三角形です。図の$x$を求めなさい。<br>${svg}`,answer,unit:'°',evaluate:numericEvaluator(answer),invalidAnswers:[180-top,top/2],hints:['等しい辺に向かい合う角（底角）は等しくなります。','残りの角度を2等分します。'],explanation:[`底角の和は $180-${top}=${180-top}$`,`2つの底角は等しいので $(${180-top})\\div2=${answer}$`,`答えは ${answer}°`],commonMistake:'頂角を2で割るのではなく、180°から頂角を引いた残りを2等分する。'};
+    }
+  },
+  {
+    id: 'congruence-condition-01', skillId: 'congruence-basic', title: '三角形の合同条件', difficulty: 2,
+    generate() {
+      const type=pick(['SSS','SAS','ASA']);
+      const correct={SSS:'A',SAS:'B',ASA:'C'}[type];
+      const facts=type==='SSS'?'AB=DE、BC=EF、CA=FD':type==='SAS'?'AB=DE、AC=DF、∠A=∠D':'AB=DE、∠A=∠D、∠B=∠E';
+      const labels={A:'3組の辺がそれぞれ等しい',B:'2組の辺とその間の角がそれぞれ等しい',C:'1組の辺とその両端の角がそれぞれ等しい'};
+      return {prompt:`△ABCと△DEFについて、${facts} が分かっています。使える合同条件を選びなさい。`,answer:correct,evaluate:choiceEvaluator([correct]),choiceMode:'single',choices:Object.entries(labels).map(([id,label])=>({id,label})),invalidAnswers:Object.keys(labels).filter(id=>id!==correct),hints:['与えられた等しい辺と角を数えます。',type==='SAS'?'角が2辺の「間」にあるか確認します。':type==='ASA'?'等しい辺の両端にある角か確認します。':'3辺すべてが対応しています。'],explanation:[`与えられた条件は ${facts}`,`使える合同条件は ${correct}「${labels[correct]}」`,`答えは ${correct}`],commonMistake:'2辺と1角なら、角がその2辺の間にあることまで確認する。'};
+    }
+  },
+  {
+    id: 'congruence-correspondence-01', skillId: 'congruence-basic', title: '合同な三角形の対応', difficulty: 2,
+    generate() {
+      const answer='EF';
+      return {prompt:`$\\triangle ABC\\equiv\\triangle DEF$ のとき、辺BCに対応する辺を答えなさい。`,answer,evaluate:textEvaluator('EF','FE'),invalidAnswers:['DE','DF','AB'],hints:['合同の式では、頂点を同じ順序で対応させます。','A↔D、B↔E、C↔Fです。'],explanation:['$A\\leftrightarrow D、B\\leftrightarrow E、C\\leftrightarrow F$','BCの両端B、Cに対応するのはE、F','答えは EF'],commonMistake:'図の見た目ではなく、合同記号に書かれた頂点の順序で対応を決める。'};
+    }
+  },
+  {
+    id: 'proof-assumption-conclusion-01', skillId: 'proof-foundation', title: '仮定と結論', difficulty: 2,
+    generate() {
+      const variant=pick([0,1]);
+      const answer=variant?'AD=BC':'∠B=∠C';
+      const prompt=variant?'四角形ABCDで「AB∥CD、AB=CDならば、AD=BCである」を証明します。結論を答えなさい。':'△ABCで「AB=ACならば、∠B=∠Cである」を証明します。結論を答えなさい。';
+      return {prompt,answer,evaluate:textEvaluator(answer,answer.replace('∠','角')),invalidAnswers:variant?['AB∥CD','AB=CD']:['AB=AC'],hints:['「〜ならば」の前が仮定、後が結論です。'],explanation:[`証明したい「〜である」の部分が結論`,`答えは ${answer}`],commonMistake:'最初から与えられている条件（仮定）と、これから示すこと（結論）を逆にしない。'};
+    }
+  },
+  {
+    id: 'proof-reason-01', skillId: 'proof-foundation', title: '証明で使う根拠', difficulty: 3,
+    generate() {
+      const type=pick(['common','vertical','alternate']);
+      const options=[{id:'A',label:'仮定だから'},{id:'B',label:'共通な辺だから'},{id:'C',label:'対頂角だから'},{id:'D',label:'錯角だから'}];
+      const data={common:{statement:'AP=AP',answer:'B'},vertical:{statement:'∠AOB=∠COD',answer:'C'},alternate:{statement:'∠ABC=∠BCD（AB∥CD）',answer:'D'}}[type];
+      const label=options.find(option=>option.id===data.answer).label;
+      return {prompt:`証明の中で「${data.statement}」といえる根拠を選びなさい。`,answer:data.answer,evaluate:choiceEvaluator([data.answer]),choiceMode:'single',choices:options,invalidAnswers:options.map(o=>o.id).filter(id=>id!==data.answer),hints:[type==='common'?'同じ線分を2つの三角形が共有しています。':type==='vertical'?'2直線が交わったときに向かい合う角です。':'平行線を1本の直線が横切っています。'],explanation:[`「${data.statement}」の根拠は ${data.answer}「${label}」`,`答えは ${data.answer}`],commonMistake:'根拠の名称は似ていても、図のどの関係を使っているかを確認する。'};
+    }
+  },
+  {
+    id: 'proof-order-01', skillId: 'proof-foundation', title: '証明の順序', difficulty: 4,
+    generate() {
+      const answer='2,1,3,4';
+      return {prompt:`次の証明文を正しい順序に並べ、番号を入力しなさい。<br><ol class="proof-lines"><li>よって、3組の辺がそれぞれ等しい。</li><li>仮定より、AB=AC、BP=CP。</li><li>したがって、△ABP≡△ACP。</li><li>合同な図形の対応する角は等しいので、∠BAP=∠CAP。</li></ol><span class="small-note">例：2,1,3,4</span>`,answer,evaluate:textEvaluator(answer),invalidAnswers:['1,2,3,4','2,3,1,4','2,1,4,3'],hints:['最初に仮定から分かることを書きます。','合同条件をまとめてから、合同を結論づけます。','合同の後に、対応する角が等しいことを使います。'],explanation:['仮定 → 合同条件 → 合同 → 合同から分かる性質の順','正しい順序は 2,1,3,4','答えは 2,1,3,4'],commonMistake:'合同を示す前に「合同な図形の性質」を使わない。根拠は結論より先に書く。'};
+    }
+  },
+  {
+    id: 'parallelogram-property-01', skillId: 'triangle-quadrilateral', title: '平行四辺形の性質', difficulty: 2,
+    generate() {
+      const choices=[
+        {id:'A',label:'向かい合う辺はそれぞれ等しい'},
+        {id:'B',label:'向かい合う角はそれぞれ等しい'},
+        {id:'C',label:'対角線はそれぞれの中点で交わる'},
+        {id:'D',label:'4つの辺はすべて等しい'},
+        {id:'E',label:'対角線の長さは必ず等しい'},
+        {id:'F',label:'4つの角はすべて直角'}
+      ];
+      const correct=['A','B','C'];
+      return {prompt:`平行四辺形で必ず成り立つ性質を、すべて選びなさい。`,answer:correct.join(','),evaluate:choiceEvaluator(correct),choiceMode:'multiple',choices,invalidAnswers:['A','B','C','A,B','A,C','B,C','D','E','F','A,B,C,D'],hints:['平行四辺形すべてに成り立つものを選びます。長方形やひし形だけの性質は除きます。'],explanation:['A・B・Cはいずれも、すべての平行四辺形で成り立つ','Dはひし形、EとFは長方形では成り立つが、一般の平行四辺形には必ずしも成り立たない','答えは A,B,C'],commonMistake:'正しい性質が複数あります。「1つだけ選ぶ」のではなく、一般の平行四辺形すべてに成り立つものを漏れなく選ぶ。'};
+    }
+  }
 
 
 ];
@@ -1117,6 +1271,11 @@ export function validateProblemBank(iterations = 300) {
   for (const skillItem of functionSkills) {
     const count = templates.filter(template => template.skillId === skillItem.id).length;
     if (count < 2) errors.push(`${skillItem.id}: 第2段階の教材が${count}件しかありません`);
+  }
+  const geometrySkills = skills.filter(skillItem => skillItem.stage === 'geometry' && skillItem.status === 'available');
+  for (const skillItem of geometrySkills) {
+    const count = templates.filter(template => template.skillId === skillItem.id).length;
+    if (count < 2) errors.push(`${skillItem.id}: 第3段階前半の教材が${count}件しかありません`);
   }
   const templateIds = new Set(templates.map(template => template.id));
   if (templateIds.size !== templates.length) errors.push('問題テンプレートIDが重複しています');
