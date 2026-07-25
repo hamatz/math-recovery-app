@@ -199,7 +199,7 @@ function renderHome() {
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
     </section>
     ${currentReviewCard}
-    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さ、割合、一次関数に加え、正方形の面積変化を二次関数へ結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
+    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さや関数に加え、相似・円・三平方の長い条件文を図と結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
   document.querySelector('#stage1-review-button')?.addEventListener('click', () => startSession(false, `review1:${stage1Review.id}`));
   document.querySelector('#stage2-review-button')?.addEventListener('click', () => navigate('/stage2-review'));
@@ -499,6 +499,25 @@ function renderWordProblems() {
       label: '二次関数の文章題',
       title: '長さの変化を、面積の変化へつなぐ',
       description: '面積や移動距離が時間・長さの2乗で変化する問題を扱います。'
+    }
+,
+    {
+      id: 'similarity-word',
+      label: '相似の文章問題',
+      title: '対応する長さと倍率を見つける',
+      description: '影、縮尺、川幅を、相似な図形の対応関係へ整理します。'
+    },
+    {
+      id: 'circle-word',
+      label: '円の文章問題',
+      title: '弧・直径・接線の条件を見抜く',
+      description: '直径に対する円周角、内接四角形、同じ点から引いた接線を扱います。'
+    },
+    {
+      id: 'pythagorean-word',
+      label: '三平方の文章問題',
+      title: '立体や実生活の中に直角三角形を見つける',
+      description: 'はしご、直方体の対角線、展開図上の最短距離を扱います。'
     }
   ];
   app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">文章を一度に理解しなくても大丈夫です。「何を求めるか」「どの量が同じか」「足すのか引くのか」を順番に見つけます。</p></section>
