@@ -385,3 +385,43 @@ h2 { font-size: 25px; }
 
 .geometry-circle { fill: none; stroke: #33443b; stroke-width: 3; }
 .geometry-highlight { stroke: #b85f45; stroke-width: 4; }
+
+/* v2.3 データ・確率の図表 */
+.data-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px auto 6px;
+}
+.data-list span {
+  min-width: 38px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.82);
+  border: 1px solid rgba(68,85,75,.14);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 650;
+}
+.data-chart-wrap { margin: 18px auto; max-width: 640px; }
+.data-chart { display:block; width:100%; height:auto; overflow:visible; }
+.data-chart-bg { fill: rgba(255,255,255,.74); stroke: rgba(68,85,75,.13); stroke-width:1.5; }
+.data-grid { stroke: rgba(68,85,75,.10); stroke-width:1; }
+.data-axis,.box-whisker,.box-cap { stroke:#33443b; stroke-width:2.4; }
+.data-bar { fill:#788a75; }
+.data-tick,.data-label,.data-value,.data-chart-title {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  fill:#2b3a32;
+}
+.data-tick,.data-label { font-size:14px; }
+.data-value { font-size:15px; font-weight:700; }
+.data-chart-title { font-size:16px; font-weight:700; }
+.box-body { fill:rgba(120,138,117,.28); stroke:#63745f; stroke-width:2.4; }
+.box-median { stroke:#b05b48; stroke-width:4; }
+@media (max-width:560px){
+  .data-chart-wrap { margin-left:-.4rem; margin-right:-.4rem; }
+  .data-tick,.data-label { font-size:16px; }
+  .data-value,.data-chart-title { font-size:17px; }
+}

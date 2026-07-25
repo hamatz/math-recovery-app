@@ -28,6 +28,14 @@ const stage2ReviewUnits = [
 ];
 const stage2Unit = id => stage2ReviewUnits.find(unit => unit.id === id);
 
+const stage3ReviewUnits = [
+  { id: 'angles-proof', order: 1, title: '角度・合同・証明を確認', shortTitle: '角度・合同・証明を3問で確認', description: '角度、合同条件、証明の根拠、三角形・四角形の性質を横断して確認します。', skillIds: ['angle-basic', 'congruence-basic', 'proof-foundation', 'triangle-quadrilateral'], kind: 'checkpoint' },
+  { id: 'similarity-circle-pythagorean', order: 2, title: '相似・円・三平方を確認', shortTitle: '相似・円・三平方を3問で確認', description: '相似比、円周角、接線、三平方、面積・体積のつながりを確認します。', skillIds: ['similarity-basic', 'circle-basic', 'pythagorean-basic', 'area-volume'], kind: 'checkpoint' },
+  { id: 'probability-data', order: 3, title: '確率・資料・標本調査を確認', shortTitle: '確率・資料を3問で確認', description: '場合の数、確率、代表値、箱ひげ図、標本調査を横断して確認します。', skillIds: ['counting-basic', 'probability-basic', 'data-summary', 'boxplot-data', 'sampling-basic'], kind: 'checkpoint' },
+  { id: 'comprehensive', order: 4, title: '第3段階を通して見直す', shortTitle: '第3段階を通して確認', description: '図形・確率・資料を混ぜて、問題に応じた考え方を選べるか確認します。', skillIds: ['angle-basic', 'proof-foundation', 'similarity-basic', 'circle-basic', 'pythagorean-basic', 'probability-basic', 'boxplot-data', 'sampling-basic'], kind: 'comprehensive' }
+];
+const stage3Unit = id => stage3ReviewUnits.find(unit => unit.id === id);
+
 // 見直しは、先の教材を予告するのではなく、学習済み範囲を短く確認する導線として扱う。
 const hasSeenSkill = skillId => Boolean(masteryFor(state, skillId).lastSeen);
 const reviewDone = (stage, unitId) => Boolean(state.reviewProgress?.[stage]?.[unitId]?.completed);
@@ -55,6 +63,27 @@ function stage2ReviewStatus() {
     total: stage2ReviewUnits.length,
     unlocked: reviewDone('stage1', 'comprehensive') && coveredUnits.length === stage2ReviewUnits.length
   };
+}
+
+function stage2ReviewCompleted() {
+  return stage2ReviewUnits.every(unit => reviewDone('stage2', unit.id));
+}
+
+function stage3UnitUnlocked(unit) {
+  if (!stage2ReviewCompleted()) return false;
+  if (unit.kind === 'comprehensive') {
+    return stage3ReviewUnits.filter(item => item.kind === 'checkpoint').every(item => reviewDone('stage3', item.id));
+  }
+  return unit.skillIds.every(hasSeenSkill);
+}
+
+function nextStage3Review() {
+  const checkpoints = stage3ReviewUnits.filter(unit => unit.kind === 'checkpoint');
+  const pending = checkpoints.find(unit => stage3UnitUnlocked(unit) && !reviewDone('stage3', unit.id));
+  if (pending) return pending;
+  const comprehensive = stage3Unit('comprehensive');
+  if (stage3UnitUnlocked(comprehensive) && !reviewDone('stage3', comprehensive.id)) return comprehensive;
+  return null;
 }
 
 
@@ -137,9 +166,11 @@ function renderHome() {
   const winSkill = latestWin ? getSkill(latestWin.skillId) : null;
   const stage1Review = nextStage1Review();
   const reviewStatus = stage2ReviewStatus();
+  const stage3Review = nextStage3Review();
   const currentReviewCard = stage1Review ? `
-    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>${esc(stage1Review.shortTitle)}</h2><p class="lead">${esc(stage1Review.description)} 約5分、まずは3問です。</p></div><button id="stage1-review-button" class="secondary-button" type="button">確認する</button></section>` : reviewStatus.unlocked ? `
-    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>第2段階を通して見直す</h2><p class="lead">一度取り組んだ表・式・グラフを、座標から規則性まで順番につなぎ直します。</p></div><button id="stage2-review-button" class="secondary-button" type="button">確認する</button></section>` : '';
+    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>${esc(stage1Review.shortTitle)}</h2><p class="lead">${esc(stage1Review.description)} 約5分、まずは3問です。</p></div><button id="stage1-review-button" class="secondary-button" type="button">確認する</button></section>` : reviewStatus.unlocked && !stage2ReviewCompleted() ? `
+    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>第2段階を通して見直す</h2><p class="lead">一度取り組んだ表・式・グラフを、座標から規則性まで順番につなぎ直します。</p></div><button id="stage2-review-button" class="secondary-button" type="button">確認する</button></section>` : stage3Review ? `
+    <section class="card word-entry-card review-entry-card"><div><span class="pill">今の範囲を確認</span><h2>${esc(stage3Review.shortTitle)}</h2><p class="lead">${esc(stage3Review.description)} 約5分、まずは3問です。</p></div><button id="stage3-review-button" class="secondary-button" type="button">確認する</button></section>` : '';
   const countdown = days === null
     ? `<button class="inline-link" id="set-date-link" type="button">入試日を設定して学習計画を作る</button>`
     : days < 0
@@ -172,6 +203,7 @@ function renderHome() {
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
   document.querySelector('#stage1-review-button')?.addEventListener('click', () => startSession(false, `review1:${stage1Review.id}`));
   document.querySelector('#stage2-review-button')?.addEventListener('click', () => navigate('/stage2-review'));
+  document.querySelector('#stage3-review-button')?.addEventListener('click', () => startSession(false, `review3:${stage3Review.id}`));
   document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
 }
@@ -205,8 +237,8 @@ function startSession(continueExisting = false, mode = 'daily') {
     session = { mode, items: [], index: 0, results: [], chunkStart: 0, recordedChunks: 0 };
   }
   session.chunkStart = session.items.length;
-  const reviewStage = mode.startsWith('review1:') ? 'stage1' : mode.startsWith('review2:') ? 'stage2' : null;
-  const reviewUnit = reviewStage === 'stage1' ? stage1Unit(mode.slice(8)) : reviewStage === 'stage2' ? stage2Unit(mode.slice(8)) : null;
+  const reviewStage = mode.startsWith('review1:') ? 'stage1' : mode.startsWith('review2:') ? 'stage2' : mode.startsWith('review3:') ? 'stage3' : null;
+  const reviewUnit = reviewStage === 'stage1' ? stage1Unit(mode.slice(8)) : reviewStage === 'stage2' ? stage2Unit(mode.slice(8)) : reviewStage === 'stage3' ? stage3Unit(mode.slice(8)) : null;
   session.reviewUnit = reviewUnit || session.reviewUnit || null;
   session.reviewStage = reviewStage || session.reviewStage || null;
   const nextItems = reviewUnit
@@ -354,7 +386,7 @@ function renderSessionEnd() {
   finishSession(state, { total: 3, correct, independent, mode: session.mode });
   if (session.reviewUnit) {
     const reviewStage = session.reviewStage || 'stage2';
-    state.reviewProgress ||= { stage1: {}, stage2: {} };
+    state.reviewProgress ||= { stage1: {}, stage2: {}, stage3: {} };
     state.reviewProgress[reviewStage] ||= {};
     const previous = state.reviewProgress[reviewStage][session.reviewUnit.id] || {};
     state.reviewProgress[reviewStage][session.reviewUnit.id] = {
@@ -380,12 +412,12 @@ function renderSessionEnd() {
       <div class="button-row"><button id="continue-button" class="primary-button">${session.reviewUnit ? '同じ範囲をもう3問' : `あと${num(3)}問続ける`}</button><button id="finish-button" class="secondary-button">${session.reviewUnit ? '見直しへ戻る' : '今日はここまで'}</button></div>
     </section>`;
   document.querySelector('#continue-button').addEventListener('click', () => startSession(true, session.mode || 'daily'));
-  document.querySelector('#finish-button').addEventListener('click', () => { const reviewStage = session?.reviewStage; session = null; navigate(reviewStage === 'stage1' ? '/stage1-review' : reviewStage === 'stage2' ? '/stage2-review' : '/home'); });
+  document.querySelector('#finish-button').addEventListener('click', () => { const reviewStage = session?.reviewStage; session = null; navigate(reviewStage === 'stage1' ? '/stage1-review' : reviewStage === 'stage2' ? '/stage2-review' : reviewStage === 'stage3' ? '/stage3-review' : '/home'); });
 }
 
 
 function renderStage1Review() {
-  state.reviewProgress ||= { stage1: {}, stage2: {} };
+  state.reviewProgress ||= { stage1: {}, stage2: {}, stage3: {} };
   state.reviewProgress.stage1 ||= {};
   const completed = stage1ReviewUnits.filter(unit => reviewDone('stage1', unit.id)).length;
   app.innerHTML = `
@@ -412,6 +444,22 @@ function renderStage2Review() {
       return `<article class="card review-unit-card ${progress?.completed ? 'completed' : ''}"><div class="review-unit-number">${num(String(unit.order).padStart(2,'0'), 'light')}</div><div><span class="pill ${progress?.completed ? 'success' : ''}">${status}</span><h2>${esc(unit.title)}</h2><p>${esc(unit.description)}</p><div class="review-skill-tags">${unit.skillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></div><button class="secondary-button review-start-button" type="button" data-unit="${esc(unit.id)}">${progress?.completed ? 'もう一度確認' : '3問で確認'}</button></article>`;
     }).join('')}</section>`;
   document.querySelectorAll('.review-start-button').forEach(button => button.addEventListener('click', () => startSession(false, `review2:${button.dataset.unit}`)));
+}
+
+function renderStage3Review() {
+  state.reviewProgress ||= { stage1: {}, stage2: {}, stage3: {} };
+  state.reviewProgress.stage3 ||= {};
+  const visibleUnits = stage3ReviewUnits.filter(unit => stage3UnitUnlocked(unit) || reviewDone('stage3', unit.id));
+  const completed = stage3ReviewUnits.filter(unit => reviewDone('stage3', unit.id)).length;
+  app.innerHTML = `
+    <section class="hero"><p class="eyebrow">Stage 3 review</p><h1>図形・確率・資料を、短く確かめる。</h1><p class="lead">今まで取り組んだ範囲だけを3問ずつ確認します。未到達の確認は、必要な学習が済むまで表示しません。</p></section>
+    <section class="roadmap-overview card review-summary"><strong>第3段階の確認</strong><div><span>${num(completed, 'light')} / ${num(stage3ReviewUnits.length, 'light')} 単位</span><b>→</b><span>角度・証明から標本調査まで</span></div><p>自力で解けなかった内容は、日々の出題と基礎補修へ戻されます。</p></section>
+    <section class="review-unit-list">${visibleUnits.map(unit => {
+      const progress = state.reviewProgress.stage3[unit.id];
+      const status = progress?.completed ? (progress.independent === 3 ? '確認済み' : `練習中・自力 ${progress.independent}/3`) : '確認できます';
+      return `<article class="card review-unit-card ${progress?.completed ? 'completed' : ''}"><div class="review-unit-number">${num(String(unit.order).padStart(2,'0'), 'light')}</div><div><span class="pill ${progress?.independent === 3 ? 'success' : progress?.completed ? 'warning' : ''}">${status}</span><h2>${esc(unit.title)}</h2><p>${esc(unit.description)}</p><div class="review-skill-tags">${unit.skillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></div><button class="secondary-button review3-start-button" type="button" data-unit="${esc(unit.id)}">${progress?.completed ? 'もう一度確認' : '3問で確認'}</button></article>`;
+    }).join('')}</section>`;
+  document.querySelectorAll('.review3-start-button').forEach(button => button.addEventListener('click', () => startSession(false, `review3:${button.dataset.unit}`)));
 }
 
 function renderWordProblems() {
@@ -529,6 +577,10 @@ function route() {
   else if (path === '/stage1-review') renderStage1Review();
   else if (path === '/stage2-review') {
     if (stage2ReviewStatus().unlocked) renderStage2Review();
+    else { navigate('/home'); renderHome(); }
+  }
+  else if (path === '/stage3-review') {
+    if (stage2ReviewCompleted() && stage3ReviewUnits.some(unit => stage3UnitUnlocked(unit) || reviewDone('stage3', unit.id))) renderStage3Review();
     else { navigate('/home'); renderHome(); }
   }
   else if (path === '/word-problems') renderWordProblems();
