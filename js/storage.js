@@ -1,13 +1,16 @@
 const STORAGE_KEY = 'math_steps_state_v1';
 
 const initialState = () => ({
-  version: 2,
+  version: 4,
   createdAt: new Date().toISOString(),
   profile: {
     examDate: null,
     onboardingCompleted: false
   },
   reviewProgress: { stage1: {}, stage2: {}, stage3: {} },
+  diagnostics: [],
+  paperTasks: [],
+  examSets: [],
   attempts: [],
   mastery: {},
   sessions: [],
@@ -19,12 +22,15 @@ function migrate(parsed) {
   return {
     ...base,
     ...parsed,
-    version: 2,
+    version: 4,
     profile: { ...base.profile, ...(parsed.profile || {}) },
     streak: { ...base.streak, ...(parsed.streak || {}) },
     attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
     sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
     mastery: parsed.mastery && typeof parsed.mastery === 'object' ? parsed.mastery : {},
+    diagnostics: Array.isArray(parsed.diagnostics) ? parsed.diagnostics : [],
+    paperTasks: Array.isArray(parsed.paperTasks) ? parsed.paperTasks : [],
+    examSets: Array.isArray(parsed.examSets) ? parsed.examSets : [],
     reviewProgress: { stage1: {}, stage2: {}, stage3: {}, ...(parsed.reviewProgress || {}), stage1: { ...((parsed.reviewProgress || {}).stage1 || {}) }, stage2: { ...((parsed.reviewProgress || {}).stage2 || {}) }, stage3: { ...((parsed.reviewProgress || {}).stage3 || {}) } }
   };
 }
