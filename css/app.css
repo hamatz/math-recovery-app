@@ -242,3 +242,20 @@ h2 { font-size: 25px; }
 .problem-text:has(.graph-wrap), .problem-text:has(.math-table) { font-size:clamp(19px,4vw,27px); text-align:left; }
 @media(max-width:560px){ .graph-wrap{margin-inline:-4px;width:calc(100% + 8px)} .graph-tick{font-size:11px} }
 .graph-line-secondary { stroke:#9a7658; stroke-dasharray:8 7; }
+
+
+/* 第2段階 通し見直し */
+.review-entry-card { border: 1px solid rgba(44, 92, 76, .22); background: linear-gradient(145deg, rgba(238,247,242,.96), rgba(255,255,255,.96)); }
+.review-summary { margin-bottom: 18px; }
+.review-unit-list { display: grid; gap: 14px; }
+.review-unit-card { display: grid; grid-template-columns: 54px minmax(0,1fr) auto; gap: 18px; align-items: center; }
+.review-unit-card.completed { border-left: 4px solid var(--success); }
+.review-unit-number { font-size: 1.25rem; font-weight: 800; color: var(--muted); align-self: start; padding-top: 3px; }
+.review-unit-card h2 { margin: 10px 0 6px; font-size: 1.2rem; }
+.review-unit-card p { margin: 0; color: var(--muted); }
+.review-skill-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.review-skill-tags span { font-family: var(--sans); font-size:.76rem; padding:5px 8px; border-radius:999px; background:var(--surface-2); }
+@media (max-width: 680px) {
+  .review-unit-card { grid-template-columns: 42px minmax(0,1fr); }
+  .review-unit-card .review-start-button { grid-column: 1 / -1; width:100%; }
+}
