@@ -224,3 +224,20 @@ h2 { font-size: 25px; }
   width: 100%;
   margin-top: 14px;
 }
+
+/* v1.2 SVG coordinate graphs */
+.graph-wrap { margin: 20px auto 8px; width: min(100%, 620px); }
+.coordinate-graph { display:block; width:100%; height:auto; overflow:visible; font-family:var(--font-numeric); }
+.graph-bg { fill:#fbfaf6; stroke:#d9d5ca; stroke-width:1.2; }
+.graph-grid { stroke:#e7e3da; stroke-width:1; }
+.graph-axis { stroke:#4b5652; stroke-width:1.7; }
+.graph-line { stroke:#315f57; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.graph-point { fill:#b45d43; stroke:#fff; stroke-width:2.2; vector-effect:non-scaling-stroke; }
+.graph-tick { fill:#7b817e; font-size:12px; font-variant-numeric:tabular-nums; }
+.graph-axis-label, .graph-point-label { fill:#26322f; font-size:15px; font-weight:800; }
+.math-table { overflow-x:auto; margin:18px auto; }
+.math-table table { border-collapse:collapse; margin:auto; font-family:var(--font-numeric); font-size:18px; }
+.math-table th, .math-table td { min-width:54px; padding:10px 14px; border:1px solid var(--line); text-align:center; }
+.math-table th { background:#edf3f0; color:var(--accent); }
+.problem-text:has(.graph-wrap), .problem-text:has(.math-table) { font-size:clamp(19px,4vw,27px); text-align:left; }
+@media(max-width:560px){ .graph-wrap{margin-inline:-4px;width:calc(100% + 8px)} .graph-tick{font-size:11px} }
