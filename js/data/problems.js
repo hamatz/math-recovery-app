@@ -1760,6 +1760,90 @@ export const templates = [
       return {prompt:'標本調査が特に適している例を1つ選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['全てを調べると、時間・費用が大きいか、対象を壊してしまうものを考えます。'],explanation:['破壊検査は全製品を調べられないため、一部を標本として調べる','答えは A'],commonMistake:'人数が少なく全員を容易に調べられる場合は、全数調査が適する。'};
     }
   }
+,
+  {
+    id:'proof-needed-conditions-01', skillId:'proof-foundation', title:'合同に必要な条件を選ぶ', difficulty:4, pack:'proof-word',
+    generate(){
+      const choices=[
+        {id:'A',label:'仮定より AB=AC'},
+        {id:'B',label:'仮定より BP=CP'},
+        {id:'C',label:'APは共通'},
+        {id:'D',label:'∠BAP=∠CAP'},
+        {id:'E',label:'△ABPと△ACPの面積は等しい'}
+      ];
+      return {prompt:'△ABCでAB=AC、点PはBCの中点です。△ABPと△ACPの合同を示すために、直接使う条件をすべて選びなさい。',choices,choiceMode:'multiple',answer:'A,B,C',evaluate:choiceEvaluator(['A','B','C']),invalidAnswers:['A,B','A,C','B,C','A,B,C,D','D,E'],hints:['3組の辺がそれぞれ等しいことを示せる条件を探します。','「PはBCの中点」からBP=CPが分かります。'],breakdown:[{question:'ABとACが等しい根拠は何ですか。',options:['仮定','対頂角','共通'],answer:'仮定',explanation:'問題文にAB=ACと与えられています。'},{question:'BPとCPが等しい根拠は何ですか。',options:['PがBCの中点','平行線','合同後の性質'],answer:'PがBCの中点',explanation:'中点は線分を等しい2つに分けます。'},{question:'2つの三角形が共有する辺はどれですか。',answer:'AP',explanation:'APは両方の三角形に含まれます。'}],explanation:['AB=AC、BP=CP、AP=APの3組の辺を使う','よって必要な条件はA・B・C','答えは A,B,C'],commonMistake:'合同を示した後に分かる角の等しさを、合同条件として先に使わない。'};
+    }
+  },
+  {
+    id:'proof-find-gap-01', skillId:'proof-foundation', title:'証明の不足を見つける', difficulty:5, pack:'proof-word',
+    generate(){
+      const choices=[
+        {id:'A',label:'AP=APが書かれていない'},
+        {id:'B',label:'AB=ACの根拠が書かれていない'},
+        {id:'C',label:'合同条件の名称が間違っている'},
+        {id:'D',label:'結論を先に書いている'}
+      ];
+      return {prompt:'次の証明には不足があります。<div class="proof-quote">△ABPと△ACPにおいて、仮定よりAB=AC、PはBCの中点なのでBP=CP。よって3組の辺がそれぞれ等しいので、△ABP≡△ACP。</div>不足している記述を1つ選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['「3組の辺」と書くために、今示されている辺の組を数えます。'],breakdown:[{question:'現在書かれている等しい辺は何組ですか。',answer:'2',explanation:'AB=ACとBP=CPの2組です。'},{question:'2つの三角形に共通する辺はどれですか。',answer:'AP',explanation:'APは同じ線分なのでAP=APです。'},{question:'不足している記述はどれですか。',options:['AP=AP','∠BAP=∠CAP','AB∥CP'],answer:'AP=AP',explanation:'3組目の辺の等しさが必要です。'}],explanation:['3組の辺を使うにはAP=APも必要','不足しているのはA','答えは A'],commonMistake:'証明の結論が正しそうでも、合同条件に必要な情報がすべて書かれているか確認する。'};
+    }
+  },
+  {
+    id:'proof-parallelogram-condition-01', skillId:'proof-foundation', title:'平行四辺形になる条件', difficulty:4, pack:'proof-word',
+    generate(){
+      const choices=[
+        {id:'A',label:'2組の向かい合う辺がそれぞれ平行'},
+        {id:'B',label:'2組の向かい合う辺がそれぞれ等しい'},
+        {id:'C',label:'対角線がそれぞれの中点で交わる'},
+        {id:'D',label:'1組の向かい合う角だけが等しい'},
+        {id:'E',label:'対角線の長さだけが等しい'}
+      ];
+      return {prompt:'四角形が平行四辺形であると判断できる条件を、すべて選びなさい。',choices,choiceMode:'multiple',answer:'A,B,C',evaluate:choiceEvaluator(['A','B','C']),invalidAnswers:['A','B','C','A,B','A,C','A,B,C,D','D,E'],hints:['平行四辺形になるための代表的な判定条件を確認します。','長方形だけに成り立つ性質と混同しないようにします。'],breakdown:[{question:'向かい合う2組の辺が平行なら、何と判断できますか。',answer:'平行四辺形',explanation:'これは定義そのものです。'},{question:'対角線が互いを二等分する四角形は何ですか。',answer:'平行四辺形',explanation:'平行四辺形になるための条件の1つです。'}],explanation:['A・B・Cはいずれも平行四辺形になるための条件','DとEだけでは決められない','答えは A,B,C'],commonMistake:'平行四辺形の性質と、平行四辺形になるための条件を区別しつつ、複数の正しい条件をすべて選ぶ。'};
+    }
+  },
+  {
+    id:'probability-without-replacement-01', skillId:'probability-basic', title:'戻さずにくじを引く', difficulty:4, pack:'probability-word',
+    generate(){
+      const red=3, blue=2;
+      return {prompt:'袋に赤い玉3個、青い玉2個があります。玉を1個取り出して戻さず、続けてもう1個取り出します。2個とも赤である確率を求めなさい。<br><span class="small-note">分数で入力</span>',answer:'3/10',evaluate:rationalEvaluator(3,10),invalidAnswers:['9/25','3/5','1/2'],hints:['1回目に赤を引く確率と、その後に赤を引く確率を掛けます。','1個戻さないので、2回目は全体も赤玉も1個ずつ減ります。'],breakdown:[{question:'1回目に赤を引く確率は何ですか。',answer:'3/5',explanation:'全部5個のうち赤は3個です。'},{question:'1回目が赤だった後、残りは全部で何個ですか。',answer:'4',explanation:'1個取り出して戻さないので4個です。'},{question:'残った赤玉は何個ですか。',answer:'2',explanation:'赤を1個取り出したので2個です。'},{question:'2回とも赤の確率は何ですか。',answer:'3/10',explanation:'3/5×2/4=6/20=3/10です。'}],explanation:['$\\frac35\\times\\frac24=\\frac6{20}=\\frac3{10}$','答えは 3/10'],commonMistake:'戻さない場合、2回目も3/5のままにはならない。'};
+    }
+  },
+  {
+    id:'probability-at-least-one-01', skillId:'probability-basic', title:'少なくとも1回を余事象で求める', difficulty:4, pack:'probability-word',
+    generate(){
+      const n=pick([2,3]);
+      const denom=2**n, answer=`${denom-1}/${denom}`;
+      return {prompt:`硬貨を${n}回投げるとき、少なくとも1回は表が出る確率を求めなさい。<br><span class="small-note">分数で入力</span>`,answer,evaluate:rationalEvaluator(denom-1,denom),invalidAnswers:[`1/${denom}`,`${n}/${denom}`,'1/2'],hints:['「少なくとも1回表」の反対は「すべて裏」です。','1から、すべて裏になる確率を引きます。'],breakdown:[{question:'「少なくとも1回表」の反対の出来事は何ですか。',options:['すべて裏','すべて表','表と裏が同数'],answer:'すべて裏',explanation:'1回も表が出ない場合です。'},{question:`${n}回すべて裏になる確率は何ですか。`,answer:`1/${denom}`,explanation:`(1/2)^${n}=1/${denom}です。`},{question:'求める確率は、1から何を引きますか。',answer:`1/${denom}`,explanation:'余事象の確率を引きます。'}],explanation:[`$1-\\frac1{${denom}}=\\frac{${denom-1}}{${denom}}$`,`答えは ${answer}`],commonMistake:'条件に合う場合を複雑に足す前に、反対の出来事が1種類で数えやすくないか確認する。'};
+    }
+  },
+  {
+    id:'probability-card-number-01', skillId:'counting-basic', title:'カードで2桁の整数を作る', difficulty:4, pack:'probability-word',
+    generate(){
+      const choices=[{id:'A',label:'12'},{id:'B',label:'21'},{id:'C',label:'23'},{id:'D',label:'32'},{id:'E',label:'13'},{id:'F',label:'31'}];
+      return {prompt:'1、2、3と書かれた3枚のカードから2枚を選び、順に並べて2桁の整数を作ります。作ることのできる整数を、すべて選びなさい。',choices,choiceMode:'multiple',answer:'A,B,C,D,E,F',evaluate:choiceEvaluator(['A','B','C','D','E','F']),invalidAnswers:['A,C,E','A,B,C','A,B,C,D,E','A,B,C,D,E,F,G'],hints:['十の位を決めた後、残り2枚から一の位を選びます。','12と21は異なる整数です。'],breakdown:[{question:'十の位が1のとき、何通り作れますか。',answer:'2',explanation:'12と13です。'},{question:'十の位は何種類選べますか。',answer:'3',explanation:'1、2、3の3種類です。'},{question:'全部で何通りですか。',answer:'6',explanation:'3×2=6通りです。'}],explanation:['作れる整数は12、13、21、23、31、32の6個','選択肢ではA・B・C・D・E・F','答えは A,B,C,D,E,F'],commonMistake:'カードを選ぶ組だけでなく、並べる順序も区別する。'};
+    }
+  },
+  {
+    id:'data-boxplot-claims-01', skillId:'boxplot-data', title:'箱ひげ図から正しい主張を選ぶ', difficulty:4, pack:'data-word',
+    generate(){
+      const a={min:1,q1:4,med:7,q3:10,max:16}, b={min:3,q1:5,med:9,q3:11,max:14};
+      const choices=[{id:'A',label:'Bの中央値はAより大きい'},{id:'B',label:'Aの範囲はBより大きい'},{id:'C',label:'AとBの四分位範囲は等しい'},{id:'D',label:'Bのすべての値はAのすべての値より大きい'},{id:'E',label:'Aの平均値は7である'}];
+      return {prompt:`${boxplotSvg({a,b,min:0,max:18})}図から必ず正しいといえるものを、すべて選びなさい。`,choices,choiceMode:'multiple',answer:'A,B,C',evaluate:choiceEvaluator(['A','B','C']),invalidAnswers:['A','A,B','A,B,C,D','D,E'],hints:['中央値、範囲、四分位範囲をそれぞれ別に読み取ります。','箱ひげ図だけでは平均値や個々の値の大小までは分かりません。'],breakdown:[{question:'AとBの中央値はそれぞれいくつですか。',answer:'7,9',explanation:'箱の中の線を読みます。'},{question:'AとBの範囲はそれぞれいくつですか。',answer:'15,11',explanation:'最大値−最小値です。'},{question:'AとBの四分位範囲はそれぞれいくつですか。',answer:'6,6',explanation:'第3四分位数−第1四分位数です。'}],explanation:['Aは中央値、Bは範囲、Cは四分位範囲について正しい','DとEは箱ひげ図だけでは判断できない','答えは A,B,C'],commonMistake:'箱ひげ図から読み取れない平均値や、全データの個別比較を断定しない。'};
+    }
+  },
+  {
+    id:'data-misleading-axis-01', skillId:'data-summary', title:'グラフの見せ方を見抜く', difficulty:4, pack:'data-word',
+    generate(){
+      const choices=[{id:'A',label:'縦軸が0から始まっていないため、差が実際より大きく見える'},{id:'B',label:'棒グラフでは数値を比較できない'},{id:'C',label:'縦軸の目盛りが細かいほど必ず誤りである'},{id:'D',label:'棒の色が違うため比較できない'}];
+      return {prompt:'商品Aの満足度は80点、商品Bは84点でした。広告では縦軸を79点から85点までにした棒グラフを使い、Bの棒がAより非常に高く見えるようにしています。このグラフを見る際の注意として最も適切なものを選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['数値の差は4点です。グラフの縦軸がどこから始まるかに注目します。'],breakdown:[{question:'AとBの得点差は何点ですか。',answer:'4',explanation:'84−80=4点です。'},{question:'縦軸が79から始まると、棒の見た目の差はどうなりますか。',options:['大きく見える','小さく見える','変わらない'],answer:'大きく見える',explanation:'0からの全体の高さではなく、狭い範囲だけを拡大するためです。'}],explanation:['縦軸を途中から始めると、小さな差が大きく見えることがある','最も適切なのはA','答えは A'],commonMistake:'グラフの形だけで判断せず、軸の始点・目盛り・実際の数値を確認する。'};
+    }
+  },
+  {
+    id:'sampling-bias-claim-01', skillId:'sampling-basic', title:'偏った調査からの結論を見抜く', difficulty:4, pack:'data-word',
+    generate(){
+      const choices=[{id:'A',label:'利用者だけを調べているため、市民全体を代表していない可能性がある'},{id:'B',label:'100人以上なら必ず市民全体を代表する'},{id:'C',label:'割合が70%を超えているので結論は必ず正しい'},{id:'D',label:'アンケートでは標本調査を使ってはいけない'}];
+      return {prompt:'市内の新しいスポーツ施設について、施設の入口で利用者200人に聞いたところ、180人が「満足」と答えました。担当者は「市民の90%がこの施設に満足している」と結論づけました。この結論の問題点として最も適切なものを選びなさい。',choices,answer:'A',evaluate:choiceEvaluator(['A']),invalidAnswers:['B','C','D'],hints:['誰に聞いたかを確認します。','施設を利用していない市民が標本に含まれていません。'],breakdown:[{question:'アンケートに答えたのはどのような人ですか。',answer:'施設の利用者',explanation:'施設の入口で調査しています。'},{question:'調べたい母集団は誰ですか。',answer:'市民全体',explanation:'結論は市民全体について述べています。'},{question:'標本は母集団を偏りなく代表していますか。',options:['代表していない可能性がある','必ず代表している'],answer:'代表していない可能性がある',explanation:'利用者だけに偏っています。'}],explanation:['施設利用者だけの回答を市民全体へ広げるのは偏りがある','問題点はA','答えは A'],commonMistake:'標本の人数だけでなく、母集団からどのように選ばれたかを確認する。'};
+    }
+  }
+
 
 ];
 

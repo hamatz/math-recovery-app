@@ -1,12 +1,14 @@
 import { loadState, saveState, clearState, exportState, importState } from './storage.js';
 import { roadmapStages, skills, templates, getSkill } from './data/problems.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
+import { initMathKeyboard, openMathKeyboard, closeMathKeyboard } from './math-keyboard.js';
 
 const app = document.querySelector('#app');
 const menu = document.querySelector('#menu');
 const menuButton = document.querySelector('#menu-button');
 let state = loadState();
 let session = null;
+let diagnosticResult = null;
 
 const stage1ReviewUnits = [
   { id: 'foundation', order: 1, title: '計算の土台を確認', shortTitle: '計算の土台を3問で確認', description: '分数・割合、正負の数、文字式、分配法則を横断して確認します。', skillIds: ['whole-four-operations', 'fraction-four-operations', 'percentage-basic', 'negative-power', 'like-terms', 'distributive'], kind: 'checkpoint' },
@@ -84,6 +86,251 @@ function nextStage3Review() {
   const comprehensive = stage3Unit('comprehensive');
   if (stage3UnitUnlocked(comprehensive) && !reviewDone('stage3', comprehensive.id)) return comprehensive;
   return null;
+}
+
+
+const diagnosticAreas = [
+  { id: 'calculation', title: '計算と方程式', skillIds: ['negative-power','fraction-four-operations','distributive','linear-fraction','simultaneous-basic','square-root-calc','factor-formula','quadratic-basic'] },
+  { id: 'functions', title: '関数', skillIds: ['coordinate-basic','proportion-basic','inverse-proportion','rate-of-change','linear-function-basic','line-equation','quadratic-function-basic','patterns-sequences'] },
+  { id: 'word', title: '文章題', skillIds: ['speed-chase','speed-circle','quantity-price','over-shortage','percentage-discount','mixture-basic','simultaneous-word','linear-function-word','quadratic-word'] },
+  { id: 'geometry', title: '図形', skillIds: ['angle-basic','congruence-basic','proof-foundation','triangle-quadrilateral','similarity-basic','circle-basic','pythagorean-basic','area-volume'] },
+  { id: 'probability-data', title: '確率・資料', skillIds: ['counting-basic','probability-basic','data-summary','boxplot-data','sampling-basic'] }
+];
+
+const diagnosticUnlocked = () => reviewDone('stage3', 'comprehensive');
+
+function diagnosticItems() {
+  const items = [];
+  for (const area of diagnosticAreas) {
+    const source = templates.filter(template => area.skillIds.includes(template.skillId) && (template.difficulty || 1) <= 3);
+    const bySkill = new Map();
+    for (const template of [...source].sort(() => Math.random() - 0.5)) {
+      if (!bySkill.has(template.skillId)) bySkill.set(template.skillId, template);
+    }
+    const candidates = [...bySkill.values()].sort(() => Math.random() - 0.5);
+    while (candidates.length < 3 && source.length) candidates.push(source[Math.floor(Math.random() * source.length)]);
+    items.push(...candidates.slice(0, 3).map(template => ({ template, problem: template.generate(), areaId: area.id })));
+  }
+  return items;
+}
+
+function startDiagnostic() {
+  session = { mode: 'diagnostic', items: diagnosticItems(), index: 0, answers: [], startedAt: new Date().toISOString() };
+  diagnosticResult = null;
+  navigate('/diagnostic');
+  renderDiagnostic();
+}
+
+function renderDiagnostic() {
+  if (!session || session.mode !== 'diagnostic') return startDiagnostic();
+  const item = session.items[session.index];
+  if (!item) return finishDiagnostic();
+  const { template, problem } = item;
+  const skill = getSkill(template.skillId);
+  const area = diagnosticAreas.find(area => area.id === item.areaId);
+  app.innerHTML = `
+    <section class="problem-card card diagnostic-card">
+      <div class="problem-meta">
+        <div><span class="pill">${esc(area?.title || '混合診断')}</span><div class="problem-number">診断 ${num(session.index + 1, 'light')} / ${num(session.items.length, 'light')}</div></div>
+        <span class="small-note">回答中は正誤を表示しません</span>
+      </div>
+      <div class="diagnostic-progress"><div style="width:${Math.round((session.index / session.items.length) * 100)}%"></div></div>
+      <div class="problem-text">${problem.prompt}</div>
+      <form id="diagnostic-answer-form" class="answer-form">
+        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="diagnostic-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="diagnostic-answer-input">答えを入力</label><input id="diagnostic-answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" required>`}
+        <button class="primary-button" type="submit">${session.index + 1 === session.items.length ? '診断を終える' : '回答して次へ'}</button>
+      </form>
+      <div id="diagnostic-feedback" aria-live="polite"></div>
+      <button id="diagnostic-stop" class="ghost-button wide" type="button">ここで終了する</button>
+      <p class="small-note diagnostic-note">紙に途中式を書いて構いません。ヒントと解説は、診断終了後に確認できます。</p>
+    </section>`;
+  document.querySelector('#diagnostic-answer-form').addEventListener('submit', submitDiagnosticAnswer);
+  document.querySelector('#diagnostic-stop').addEventListener('click', () => {
+    if (confirm('ここまでの回答で診断を終了しますか？')) finishDiagnostic();
+  });
+  openMathKeyboard(document.querySelector('#diagnostic-answer-input'));
+  typeset();
+}
+
+function submitDiagnosticAnswer(event) {
+  event.preventDefault();
+  const item = session.items[session.index];
+  const choiceInputs = [...document.querySelectorAll('input[name="diagnostic-choice"]:checked')];
+  const input = choiceInputs.length ? choiceInputs.map(node => node.value).join(',') : document.querySelector('#diagnostic-answer-input')?.value || '';
+  if (item.problem.choices && !choiceInputs.length) {
+    document.querySelector('#diagnostic-feedback').innerHTML = '<div class="feedback incorrect"><strong>選択肢を選んでください。</strong></div>';
+    return;
+  }
+  session.answers.push({ input, correct: item.problem.evaluate(input), templateId: item.template.id, skillId: item.template.skillId, areaId: item.areaId, title: item.template.title });
+  session.index += 1;
+  renderDiagnostic();
+}
+
+function finishDiagnostic() {
+  if (!session || session.mode !== 'diagnostic') return navigate('/home');
+  const answeredItems = session.items.slice(0, session.answers.length);
+  session.answers.forEach(answer => recordAttempt(state, {
+    templateId: answer.templateId, skillId: answer.skillId, input: answer.input,
+    correct: answer.correct, hintsUsed: 0, explanationViewed: false,
+    attemptNumber: 1, diagnostic: true
+  }));
+  const areaScores = diagnosticAreas.map(area => {
+    const answers = session.answers.filter(answer => answer.areaId === area.id);
+    return { id: area.id, title: area.title, correct: answers.filter(answer => answer.correct).length, total: answers.length };
+  });
+  const wrongCounts = new Map();
+  session.answers.filter(answer => !answer.correct).forEach(answer => wrongCounts.set(answer.skillId, (wrongCounts.get(answer.skillId) || 0) + 1));
+  const seenSkillIds = [...new Set(session.answers.map(answer => answer.skillId))];
+  const priorities = seenSkillIds.sort((a, b) => {
+    const wrongDiff = (wrongCounts.get(b) || 0) - (wrongCounts.get(a) || 0);
+    return wrongDiff || masteryFor(state, a).score - masteryFor(state, b).score;
+  }).slice(0, 3);
+  diagnosticResult = {
+    id: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+    at: new Date().toISOString(),
+    startedAt: session.startedAt,
+    answered: session.answers.length,
+    correct: session.answers.filter(answer => answer.correct).length,
+    total: session.items.length,
+    areaScores,
+    prioritySkillIds: priorities,
+    answers: session.answers
+  };
+  state.diagnostics ||= [];
+  state.diagnostics.push(diagnosticResult);
+  saveState(state);
+  session = null;
+  navigate('/diagnostic-result');
+  renderDiagnosticResult();
+}
+
+function renderDiagnosticResult() {
+  const result = diagnosticResult || state.diagnostics?.at(-1);
+  if (!result) { navigate('/home'); return renderHome(); }
+  const percentage = result.answered ? Math.round(result.correct / result.answered * 100) : 0;
+  const priorities = result.prioritySkillIds.map(getSkill).filter(Boolean);
+  const paperAdvice = priorities.map(skill => `<li><strong>${esc(skill.title)}</strong><span>アプリで基礎を3問確認した後、市販教材の標準問題を3〜5題、途中式を紙に書いて解く</span></li>`).join('');
+  app.innerHTML = `
+    <section class="hero"><p class="eyebrow">Mixed diagnostic</p><h1>次に戻る場所が、見えてきました。</h1><p class="lead">点数だけでなく、アプリで補修する内容と、紙で練習する内容を分けて確認します。</p></section>
+    <section class="card diagnostic-score"><div><span>今回の診断</span><strong>${num(result.correct)} / ${num(result.answered)}</strong><small>自力正解率 ${num(`${percentage}%`, 'light')}</small></div><p>${result.answered < result.total ? `全${num(result.total, 'light')}問のうち、${num(result.answered, 'light')}問まで回答しました。` : '全範囲を単元名なしで混ぜて確認しました。'}</p></section>
+    <section class="diagnostic-area-grid">${result.areaScores.map(area => `<article class="card diagnostic-area"><span>${esc(area.title)}</span><strong>${num(area.correct)} / ${num(area.total)}</strong><div class="mastery-track"><div class="mastery-fill" style="width:${area.total ? Math.round(area.correct / area.total * 100) : 0}%"></div></div></article>`).join('')}</section>
+    <section class="card priority-card"><span class="pill">次に優先する3つ</span><h2>まず、ここだけ戻りましょう。</h2><div class="priority-list">${priorities.length ? priorities.map((skill, index) => `<article><span class="priority-number">${num(index + 1, 'light')}</span><div><strong>${esc(skill.title)}</strong><small>${esc(skill.subtitle)}</small></div><button class="secondary-button diagnostic-practice" data-skill="${esc(skill.id)}" type="button">3問補修</button></article>`).join('') : '<p>大きな弱点は見つかりませんでした。大問演習へ進めます。</p>'}</div></section>
+    <section class="card paper-bridge-card"><span class="pill">紙教材へつなぐ</span><h2>アプリで確認した後は、手で解く。</h2><ul>${paperAdvice || '<li><strong>混合問題</strong><span>市販教材の標準問題や過去問へ進みましょう。</span></li>'}</ul><p class="small-note">証明全文、作図、複雑な途中式は、紙で書く練習を優先します。</p></section>
+    <div class="button-row"><button id="diagnostic-again" class="primary-button" type="button">数字を変えて再診断</button><button id="diagnostic-home" class="secondary-button" type="button">ホームへ戻る</button></div>`;
+  document.querySelectorAll('.diagnostic-practice').forEach(button => button.addEventListener('click', () => startSession(false, `skill:${button.dataset.skill}`)));
+  document.querySelector('#diagnostic-again').addEventListener('click', startDiagnostic);
+  document.querySelector('#diagnostic-home').addEventListener('click', () => navigate('/home'));
+}
+
+
+const examSetDefinitions = [
+  {
+    id: 'quantity-equation',
+    title: '方程式と数量',
+    description: '同じ設定から、数量整理・式・答えまでを順に解きます。',
+    minutes: 12,
+    generate() {
+      const adult = 900 + Math.floor(Math.random() * 4) * 100;
+      const child = 500 + Math.floor(Math.random() * 4) * 100;
+      const totalPeople = 18 + Math.floor(Math.random() * 8);
+      const adults = 6 + Math.floor(Math.random() * (totalPeople - 11));
+      const children = totalPeople - adults;
+      const total = adult * adults + child * children;
+      return {
+        stem: `ある施設の入場料は、大人1人${adult}円、子ども1人${child}円です。大人と子どもが合わせて${totalPeople}人入場し、入場料の合計は${total}円でした。`,
+        questions: [
+          { id:'q1', label:'(1)', prompt:'大人を x 人とすると、子どもの人数を x を使って表しなさい。', placeholder:`例：${totalPeople}-x`, answer:`${totalPeople}-x`, evaluate:v=>String(v).replace(/\s/g,'').replace(/[－−]/g,'-')===`${totalPeople}-x` },
+          { id:'q2', label:'(2)', prompt:'この問題を表す方程式として最も適切なものを選びなさい。', choices:[
+            {id:'A',label:`${adult}x + ${child}(${totalPeople}-x) = ${total}`},
+            {id:'B',label:`${adult}x + ${child}x = ${total}`},
+            {id:'C',label:`${adult}(${totalPeople}-x) + ${child}x = ${total}`},
+            {id:'D',label:`${adult}+${child}+x = ${total}`}
+          ], answer:'A', evaluate:v=>v==='A' },
+          { id:'q3', label:'(3)', prompt:'大人の人数を求めなさい。', suffix:'人', answer:String(adults), evaluate:v=>Number(String(v).replace(/[^0-9.-]/g,''))===adults },
+          { id:'q4', label:'(4)', prompt:'子どもの人数を求めなさい。', suffix:'人', answer:String(children), evaluate:v=>Number(String(v).replace(/[^0-9.-]/g,''))===children }
+        ],
+        explanation:`大人を x 人とすると、子どもは ${totalPeople}-x 人です。したがって ${adult}x+${child}(${totalPeople}-x)=${total}。これを解くと大人は${adults}人、子どもは${children}人です。`
+      };
+    }
+  },
+  {
+    id: 'linear-function-tank',
+    title: '一次関数と水槽',
+    description: '表・式・値・2つの直線の交点を一つの設定で解きます。',
+    minutes: 15,
+    generate() {
+      const startA = 20 + Math.floor(Math.random()*4)*5;
+      const rateA = 3 + Math.floor(Math.random()*3);
+      const meet = 6 + Math.floor(Math.random()*5);
+      const rateB = 1 + Math.floor(Math.random()*2);
+      const meetY = startA + rateA*meet;
+      const startB = meetY - rateB*meet;
+      const askX = 4 + Math.floor(Math.random()*4);
+      return {
+        stem:`水槽Aには最初${startA}Lの水があり、毎分${rateA}Lずつ水を入れます。水槽Bには最初${startB}Lの水があり、毎分${rateB}Lずつ水を入れます。開始からx分後の水量をy Lとします。`,
+        questions:[
+          {id:'q1',label:'(1)',prompt:`水槽Aの${askX}分後の水量を求めなさい。`,suffix:'L',answer:String(startA+rateA*askX),evaluate:v=>Number(String(v).replace(/[^0-9.-]/g,''))===startA+rateA*askX},
+          {id:'q2',label:'(2)',prompt:'水槽Aの水量を表す式を入力しなさい。',placeholder:`例：y=${rateA}x+${startA}`,answer:`y=${rateA}x+${startA}`,evaluate:v=>String(v).replace(/\s/g,'').replace(/[－−]/g,'-')===`y=${rateA}x+${startA}`},
+          {id:'q3',label:'(3)',prompt:'水槽Bの水量を表す式を入力しなさい。',answer:`y=${rateB}x+${startB}`,evaluate:v=>String(v).replace(/\s/g,'').replace(/[－−]/g,'-')===`y=${rateB}x+${startB}`},
+          {id:'q4',label:'(4)',prompt:'2つの水槽の水量が等しくなるのは開始から何分後ですか。',suffix:'分後',answer:String(meet),evaluate:v=>Number(String(v).replace(/[^0-9.-]/g,''))===meet},
+          {id:'q5',label:'(5)',prompt:'そのときの水量を求めなさい。',suffix:'L',answer:String(meetY),evaluate:v=>Number(String(v).replace(/[^0-9.-]/g,''))===meetY}
+        ],
+        explanation:`Aは y=${rateA}x+${startA}、Bは y=${rateB}x+${startB}。水量が等しいときは2つの式の右辺を等しくし、x=${meet}。代入するとy=${meetY}です。`
+      };
+    }
+  }
+];
+
+const examSetsUnlocked = () => (state.diagnostics?.length || 0) > 0;
+let activeExamSet = null;
+
+function renderExamSets() {
+  if (!examSetsUnlocked()) { navigate('/home'); return renderHome(); }
+  const latestById = new Map();
+  (state.examSets || []).forEach(r => latestById.set(r.setId, r));
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Entrance exam sets</p><h1>一つの設定を、最後まで解く。</h1><p class="lead">小問ごとに部分点を取りながら、大問全体の流れを見る練習です。途中式は紙に書いてください。</p></section>
+  <section class="exam-set-grid">${examSetDefinitions.map(def=>{const last=latestById.get(def.id);return `<article class="card exam-set-card"><span class="pill">約${num(def.minutes,'light')}分</span><h2>${esc(def.title)}</h2><p>${esc(def.description)}</p>${last?`<div class="exam-last">前回 ${num(last.correct,'light')} / ${num(last.total,'light')} 小問</div>`:''}<button class="secondary-button exam-start" data-id="${esc(def.id)}" type="button">大問を始める</button></article>`}).join('')}</section>`;
+  document.querySelectorAll('.exam-start').forEach(b=>b.addEventListener('click',()=>startExamSet(b.dataset.id)));
+}
+
+function startExamSet(id) {
+  const definition = examSetDefinitions.find(d=>d.id===id);
+  if (!definition) return;
+  activeExamSet = { definition, generated: definition.generate(), startedAt:new Date().toISOString() };
+  navigate('/exam-set');
+  renderExamSet();
+}
+
+function renderExamSet() {
+  if (!activeExamSet) { navigate('/exam-sets'); return renderExamSets(); }
+  const {definition,generated}=activeExamSet;
+  app.innerHTML=`<section class="hero compact-hero"><p class="eyebrow">Entrance exam set</p><h1>${esc(definition.title)}</h1><p class="lead">前の小問が分からなくても、解ける小問から進めて構いません。</p></section><section class="card exam-sheet"><div class="exam-stem">${esc(generated.stem)}</div><form id="exam-set-form">${generated.questions.map(q=>`<fieldset class="exam-question"><legend><strong>${esc(q.label)}</strong> ${esc(q.prompt)}</legend>${q.choices?`<div class="answer-choices">${q.choices.map(c=>`<label class="answer-choice"><input type="radio" name="${esc(q.id)}" value="${esc(c.id)}"><span class="choice-symbol">${esc(c.id)}</span><span>${esc(c.label)}</span></label>`).join('')}</div>`:`<div class="exam-input-row"><input class="answer-input math-input" type="text" inputmode="none" name="${esc(q.id)}" autocomplete="off" readonly data-math-input placeholder="${esc(q.placeholder||'')}">${q.suffix?`<span>${esc(q.suffix)}</span>`:''}</div>`}</fieldset>`).join('')}<button class="primary-button wide" type="submit">採点する</button></form><button id="exam-cancel" class="ghost-button wide" type="button">大問一覧へ戻る</button></section>`;
+  document.querySelector('#exam-set-form').addEventListener('submit',finishExamSet);
+  document.querySelector('#exam-cancel').addEventListener('click',()=>{activeExamSet=null;navigate('/exam-sets');renderExamSets();});
+  typeset();
+}
+
+function finishExamSet(event) {
+  event.preventDefault();
+  const fd=new FormData(event.currentTarget);
+  const {definition,generated,startedAt}=activeExamSet;
+  const answers=generated.questions.map(q=>{const input=String(fd.get(q.id)||'').trim();return {id:q.id,label:q.label,prompt:q.prompt,input,answer:q.answer,correct:q.evaluate(input)};});
+  const result={id:crypto.randomUUID?.()||String(Date.now()),setId:definition.id,title:definition.title,at:new Date().toISOString(),startedAt,correct:answers.filter(a=>a.correct).length,total:answers.length,answers};
+  state.examSets ||= []; state.examSets.push(result); saveState(state);
+  app.innerHTML=`<section class="hero"><p class="eyebrow">Set result</p><h1>大問の中で、取れた小問を確認。</h1><p class="lead">完答できなくても、前半の小問を確実に取ることが入試得点につながります。</p></section><section class="card exam-result-summary"><span>${esc(definition.title)}</span><strong>${num(result.correct)} / ${num(result.total)}</strong></section><section class="card exam-result-list">${answers.map(a=>`<article class="${a.correct?'correct':'incorrect'}"><div><strong>${esc(a.label)} ${esc(a.prompt)}</strong><span>${a.correct?'正解':'要確認'}</span></div>${a.correct?'':`<p>正答：${esc(a.answer)}　あなたの答え：${esc(a.input||'未回答')}</p>`}</article>`).join('')}</section><section class="card explanation-card"><span class="pill">解き方の流れ</span><p>${esc(generated.explanation)}</p></section><div class="button-row"><button id="exam-retry" class="primary-button" type="button">数字を変えて再挑戦</button><button id="exam-list" class="secondary-button" type="button">大問一覧へ</button></div>`;
+  document.querySelector('#exam-retry').addEventListener('click',()=>startExamSet(definition.id));
+  document.querySelector('#exam-list').addEventListener('click',()=>{activeExamSet=null;navigate('/exam-sets');renderExamSets();});
+  typeset();
+}
+
+function renderPaperTasks() {
+  state.paperTasks ||= [];
+  const tasks=[...state.paperTasks].sort((a,b)=>(a.done===b.done?new Date(b.createdAt)-new Date(a.createdAt):a.done-b.done));
+  app.innerHTML=`<section class="hero"><p class="eyebrow">Paper practice</p><h1>アプリの後は、紙で書いて解く。</h1><p class="lead">市販教材・過去問の範囲と感触を記録します。教材名やページは自由に入力できます。</p></section><section class="card paper-task-form-card"><form id="paper-task-form" class="paper-task-form"><label>教材名<input name="material" required placeholder="例：学校の問題集"></label><label>単元・ページ<input name="range" required placeholder="例：相似 p.42〜45"></label><label>目安<select name="count"><option value="3">3題</option><option value="5" selected>5題</option><option value="10">10題</option><option value="1">大問1題</option></select></label><button class="primary-button" type="submit">紙教材タスクを追加</button></form></section><section class="card"><div class="section-head"><h2>紙で取り組むこと</h2><span class="small-note">${num(tasks.filter(t=>!t.done).length,'light')}件 未完了</span></div>${tasks.length?`<div class="paper-task-list">${tasks.map(t=>`<article class="paper-task ${t.done?'done':''}"><label><input class="paper-task-toggle" data-id="${esc(t.id)}" type="checkbox" ${t.done?'checked':''}><span><strong>${esc(t.material)}</strong><small>${esc(t.range)}・${esc(t.count)}題</small></span></label><div class="paper-task-actions"><button class="task-feel ${t.feeling==='ok'?'active':''}" data-id="${esc(t.id)}" data-feel="ok" type="button">できた</button><button class="task-feel ${t.feeling==='hard'?'active':''}" data-id="${esc(t.id)}" data-feel="hard" type="button">難しかった</button><button class="task-delete" data-id="${esc(t.id)}" type="button">削除</button></div></article>`).join('')}</div>`:'<div class="empty">診断結果や市販教材から、紙で解く課題を追加しましょう。</div>'}</section>`;
+  document.querySelector('#paper-task-form').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.currentTarget);state.paperTasks.push({id:crypto.randomUUID?.()||String(Date.now()),material:String(fd.get('material')),range:String(fd.get('range')),count:String(fd.get('count')),done:false,feeling:null,createdAt:new Date().toISOString()});saveState(state);renderPaperTasks();});
+  document.querySelectorAll('.paper-task-toggle').forEach(el=>el.addEventListener('change',()=>{const t=state.paperTasks.find(x=>x.id===el.dataset.id);if(t){t.done=el.checked;t.completedAt=el.checked?new Date().toISOString():null;saveState(state);renderPaperTasks();}}));
+  document.querySelectorAll('.task-feel').forEach(el=>el.addEventListener('click',()=>{const t=state.paperTasks.find(x=>x.id===el.dataset.id);if(t){t.feeling=el.dataset.feel;saveState(state);renderPaperTasks();}}));
+  document.querySelectorAll('.task-delete').forEach(el=>el.addEventListener('click',()=>{state.paperTasks=state.paperTasks.filter(x=>x.id!==el.dataset.id);saveState(state);renderPaperTasks();}));
 }
 
 
@@ -199,11 +446,16 @@ function renderHome() {
       ${winSkill ? `<div class="recent-win"><strong>最近、自力で解けたこと</strong>${esc(winSkill.title)}</div>` : `<div class="recent-win"><strong>最初の目標</strong>正負の数を、答えを見ずに${num(3)}問解く</div>`}
     </section>
     ${currentReviewCard}
-    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さや関数に加え、相似・円・三平方の長い条件文を図と結びつけて練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
+    ${diagnosticUnlocked() && !currentReviewCard ? `<section class="card word-entry-card diagnostic-entry-card"><div><span class="pill">全範囲混合診断</span><h2>15分で、次に戻る場所を見つける</h2><p class="lead">単元名を表示せず、計算・関数・文章題・図形・確率資料を3問ずつ確認します。</p></div><button id="diagnostic-entry-button" class="secondary-button" type="button">混合診断を始める</button></section>` : ''}
+    ${examSetsUnlocked() && !currentReviewCard ? `<section class="card word-entry-card exam-entry-card"><div><span class="pill">入試大問セット</span><h2>一つの設定を、最後まで解く</h2><p class="lead">方程式と一次関数の大問を、小問ごとに部分点を意識して練習します。</p></div><button id="exam-entry-button" class="secondary-button" type="button">大問セットを見る</button></section><section class="card word-entry-card paper-entry-card"><div><span class="pill">紙教材へつなぐ</span><h2>市販教材で解く範囲を記録</h2><p class="lead">証明全文・作図・複雑な途中式は、紙で書く練習へ移します。</p></div><button id="paper-entry-button" class="secondary-button" type="button">紙教材の記録</button></section>` : ''}
+    <section class="card word-entry-card"><div><span class="pill">文章題トレーニング</span><h2>長い問題文を、小さくほどく</h2><p class="lead">速さや関数、図形に加え、証明・確率・資料の長い条件を小さく整理して練習します。</p></div><button id="word-entry-button" class="secondary-button" type="button">文章題セットを見る</button></section>`;
   document.querySelector('#start-session').addEventListener('click', () => startSession(false));
   document.querySelector('#stage1-review-button')?.addEventListener('click', () => startSession(false, `review1:${stage1Review.id}`));
   document.querySelector('#stage2-review-button')?.addEventListener('click', () => navigate('/stage2-review'));
   document.querySelector('#stage3-review-button')?.addEventListener('click', () => startSession(false, `review3:${stage3Review.id}`));
+  document.querySelector('#diagnostic-entry-button')?.addEventListener('click', startDiagnostic);
+  document.querySelector('#exam-entry-button')?.addEventListener('click', () => navigate('/exam-sets'));
+  document.querySelector('#paper-entry-button')?.addEventListener('click', () => navigate('/paper-tasks'));
   document.querySelector('#word-entry-button').addEventListener('click', () => navigate('/word-problems'));
   document.querySelector('#set-date-link')?.addEventListener('click', () => navigate('/settings'));
 }
@@ -271,7 +523,7 @@ function renderPractice() {
       </div>
       <div class="problem-text">${problem.prompt}</div>
       <form id="answer-form" class="answer-form">
-        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="answer-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="answer-input">答えを入力</label><input id="answer-input" class="answer-input" inputmode="decimal" autocomplete="off" aria-describedby="feedback" required>`}
+        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="answer-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="answer-input">答えを入力</label><input id="answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" aria-describedby="feedback" required>`}
         <button class="primary-button" type="submit">答える</button>
       </form>
       <div id="feedback" aria-live="polite"></div>
@@ -285,7 +537,7 @@ function renderPractice() {
   document.querySelector('#hint-button')?.addEventListener('click', () => showHint(item));
   document.querySelector('#breakdown-button')?.addEventListener('click', () => startBreakdown(item));
   document.querySelector('#explanation-button').addEventListener('click', () => showExplanation(item));
-  document.querySelector('#answer-input')?.focus();
+  openMathKeyboard(document.querySelector('#answer-input'));
   typeset();
 }
 
@@ -350,7 +602,7 @@ function renderBreakdownStep(item) {
   const progress = `${item.breakdownIndex + 1} / ${item.problem.breakdown.length}`;
   const control = step.options
     ? `<div class="breakdown-options">${step.options.map(option => `<button class="choice-button" type="button" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`
-    : `<form id="breakdown-form" class="mini-answer-form"><input id="breakdown-input" class="answer-input compact" inputmode="decimal" autocomplete="off" required><button class="primary-button" type="submit">確認する</button></form>`;
+    : `<form id="breakdown-form" class="mini-answer-form"><input id="breakdown-input" class="answer-input compact math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" required><button class="primary-button" type="submit">確認する</button></form>`;
   document.querySelector('#support-area').innerHTML = `<div class="breakdown-panel"><div class="breakdown-head"><h3>問題を小さくほどく</h3><span>${num(progress, 'light')}</span></div><p class="breakdown-question">${esc(step.question)}</p>${control}<div id="breakdown-feedback" aria-live="polite"></div></div>`;
   document.querySelectorAll('.choice-button').forEach(button => button.addEventListener('click', () => checkBreakdown(item, button.dataset.value)));
   document.querySelector('#breakdown-form')?.addEventListener('submit', event => { event.preventDefault(); checkBreakdown(item, document.querySelector('#breakdown-input').value); });
@@ -519,6 +771,24 @@ function renderWordProblems() {
       title: '立体や実生活の中に直角三角形を見つける',
       description: 'はしご、直方体の対角線、展開図上の最短距離を扱います。'
     }
+    ,{
+      id: 'proof-word',
+      label: '証明を読み解く',
+      title: '必要な条件・不足・誤りを見つける',
+      description: '合同に必要な条件、証明の不足、平行四辺形になる条件を扱います。'
+    },
+    {
+      id: 'probability-word',
+      label: '確率の複合問題',
+      title: '全体を整理し、数え漏れを防ぐ',
+      description: '戻さずに引く、少なくとも1回、カードの並べ方を扱います。'
+    },
+    {
+      id: 'data-word',
+      label: '資料と調査を読み解く',
+      title: '図表から言えることだけを選ぶ',
+      description: '箱ひげ図の主張、誤解を招くグラフ、偏った標本を扱います。'
+    }
   ];
   app.innerHTML = `<section class="hero"><p class="eyebrow">Word problem training</p><h1>長い文章を、小さな問いにほどく。</h1><p class="lead">文章を一度に理解しなくても大丈夫です。「何を求めるか」「どの量が同じか」「足すのか引くのか」を順番に見つけます。</p></section>
     <section class="word-pack-list">${packs.map(pack => {
@@ -593,6 +863,11 @@ function route() {
   const path = location.hash.replace(/^#/, '') || '/home';
   if (!state.profile?.onboardingCompleted && path !== '/settings') renderOnboarding();
   else if (path === '/practice') renderPractice();
+  else if (path === '/diagnostic') { if (diagnosticUnlocked()) renderDiagnostic(); else { navigate('/home'); renderHome(); } }
+  else if (path === '/diagnostic-result') { if (diagnosticUnlocked()) renderDiagnosticResult(); else { navigate('/home'); renderHome(); } }
+  else if (path === '/exam-sets') renderExamSets();
+  else if (path === '/exam-set') renderExamSet();
+  else if (path === '/paper-tasks') renderPaperTasks();
   else if (path === '/stage1-review') renderStage1Review();
   else if (path === '/stage2-review') {
     if (stage2ReviewStatus().unlocked) renderStage2Review();
@@ -622,4 +897,5 @@ document.querySelector('#reset-button').addEventListener('click', () => {
   if (confirm('すべての学習記録を削除しますか？')) { clearState(); state = loadState(); session = null; closeMenu(); navigate('/home'); route(); }
 });
 window.addEventListener('hashchange', route);
+initMathKeyboard();
 route();
