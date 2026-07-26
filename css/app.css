@@ -564,3 +564,34 @@ h2 { font-size: 25px; }
   .paper-task { grid-template-columns:1fr; }
   .paper-task-actions { justify-content:flex-start; }
 }
+
+/* v3.0 数学専用入力キーボード */
+.math-input { cursor: pointer; caret-color: transparent; user-select: none; -webkit-user-select: none; }
+.math-input.math-input-active { border-color: var(--accent, #8b5e3c); box-shadow: 0 0 0 4px rgba(139, 94, 60, .12); }
+.math-input::placeholder { color: #9b9488; }
+.math-keyboard[hidden] { display: none; }
+.math-keyboard {
+  position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0;
+  padding: 8px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line); background: rgba(250, 248, 242, .98);
+  box-shadow: 0 -14px 40px rgba(42, 34, 25, .16); backdrop-filter: blur(18px);
+}
+.math-keyboard-grip { width: 42px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: #c7c0b4; }
+.math-keyboard-preview { min-height: 42px; display: flex; align-items: center; justify-content: space-between; max-width: 520px; margin: 0 auto 8px; padding: 6px 10px; }
+.math-keyboard-preview span { font-size: 13px; color: var(--muted); }
+.math-keyboard-preview strong { max-width: 75%; overflow: hidden; text-overflow: ellipsis; font-size: 25px; font-variant-numeric: tabular-nums; }
+.math-keyboard-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; max-width: 520px; margin: 0 auto; }
+.math-key { min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 21px; font-weight: 700; box-shadow: 0 2px 0 rgba(61, 48, 35, .08); touch-action: manipulation; }
+.math-key:active { transform: translateY(1px); box-shadow: none; }
+.math-key-sign, .math-key-fraction, .math-key-decimal, .math-key-backspace { background: #f2eee6; }
+.math-key-clear { font-size: 14px; }
+.math-key-done { background: var(--ink); color: #fff; border-color: var(--ink); }
+body.math-keyboard-open .app-shell { padding-bottom: 330px; }
+@media (max-width: 380px) {
+  .math-keyboard { padding-top: 6px; }
+  .math-keyboard-preview { min-height: 34px; margin-bottom: 5px; }
+  .math-keyboard-preview strong { font-size: 21px; }
+  .math-keyboard-grid { gap: 6px; }
+  .math-key { min-height: 44px; border-radius: 12px; font-size: 19px; }
+  body.math-keyboard-open .app-shell { padding-bottom: 300px; }
+}
