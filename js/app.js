@@ -47,7 +47,8 @@ function aiLearningContext(item) {
     hintsUsed: item.hintsUsed || 0,
     explanationViewed: Boolean(item.explanationViewed),
     strongSkills,
-    weakSkills
+    weakSkills,
+    candidateSkills: [skill, ...prerequisiteSkills].filter(Boolean).map(base => ({ id: base.id, title: base.title }))
   };
 }
 
@@ -88,6 +89,42 @@ function startAIConsultation(item) {
       if (outcome === 'still_difficult') {
         item.hintsUsed = Math.max(item.hintsUsed || 0, 1);
       }
+    },
+    onFeedback: feedback => {
+      state.aiFeedbackInsights ||= [];
+      state.reviewRecommendations ||= [];
+      const feedbackId = crypto.randomUUID?.() || `aif-${Date.now()}`;
+      const insight = {
+        id: feedbackId,
+        at: new Date().toISOString(),
+        consultationId: activeAIConsultationId,
+        problemId: item.template.id,
+        skillId: item.template.skillId,
+        ...feedback
+      };
+      state.aiFeedbackInsights.push(insight);
+      if (feedback.recommendedAction !== 'continue') {
+        feedback.difficultySkillIds.forEach(skillId => {
+          const detail = feedback.misconceptions.find(entry => entry.skillId === skillId);
+          const existing = state.reviewRecommendations.find(entry => entry.skillId === skillId && entry.status === 'active');
+          const recommendation = {
+            id: existing?.id || (crypto.randomUUID?.() || `air-${Date.now()}-${skillId}`),
+            skillId,
+            source: 'ai_feedback',
+            feedbackId,
+            note: detail?.note || feedback.summary,
+            confidence: detail?.confidence || 0.5,
+            status: 'active',
+            createdAt: existing?.createdAt || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          if (existing) Object.assign(existing, recommendation);
+          else state.reviewRecommendations.push(recommendation);
+        });
+      }
+      const consultation = (state.aiConsultations || []).find(entry => entry.id === activeAIConsultationId);
+      if (consultation) consultation.feedbackId = feedbackId;
+      saveState(state);
     }
   });
 }
@@ -940,7 +977,8 @@ function renderSkills() {
 function renderHistory() {
   const rows = [...state.attempts].reverse().slice(0, 50);
   const consultations = [...(state.aiConsultations || [])].reverse().slice(0, 20);
-  app.innerHTML = `<section class="hero"><p class="eyebrow">Study record</p><h1>できなかった記録も、次の出題に使います。</h1><p class="lead">間違いもAIへの相談も、戻る場所を見つけるための情報です。</p></section><section class="card"><div class="section-head"><h2>最近の回答</h2><span class="small-note">最新${num(50, 'light')}件</span></div>${rows.length ? `<div class="history-list">${rows.map(row => `<div class="history-row"><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><span>${esc(getSkill(row.skillId)?.title || row.skillId)}</span><span class="result-mark ${row.correct ? 'ok' : 'ng'}">${row.correct ? (row.hintsUsed === 0 && !row.explanationViewed ? '自力正解' : '正解') : '不正解'}</span></div>`).join('')}</div>` : '<div class="empty">まだ学習記録はありません。</div>'}</section><section class="card ai-history-card"><div class="section-head"><h2>AIへの相談</h2><span class="small-note">最新${num(20, 'light')}件</span></div>${consultations.length ? `<div class="ai-history-list">${consultations.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(row.skillTitle || getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.requestLabel)}・${esc(row.providerLabel || 'チャットAI')}</p><span class="result-mark ${row.outcome === 'understood' ? 'ok' : row.outcome === 'still_difficult' ? 'ng' : ''}">${row.outcome === 'understood' ? '理解できた' : row.outcome === 'still_difficult' ? 'まだ難しい' : '結果未入力'}</span></article>`).join('')}</div>` : '<div class="empty">AIへの相談記録はまだありません。</div>'}</section>`;
+  const aiInsights = [...(state.aiFeedbackInsights || [])].reverse().slice(0, 20);
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Study record</p><h1>できなかった記録も、次の出題に使います。</h1><p class="lead">間違いもAIへの相談も、戻る場所を見つけるための情報です。</p></section><section class="card"><div class="section-head"><h2>最近の回答</h2><span class="small-note">最新${num(50, 'light')}件</span></div>${rows.length ? `<div class="history-list">${rows.map(row => `<div class="history-row"><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><span>${esc(getSkill(row.skillId)?.title || row.skillId)}</span><span class="result-mark ${row.correct ? 'ok' : 'ng'}">${row.correct ? (row.hintsUsed === 0 && !row.explanationViewed ? '自力正解' : '正解') : '不正解'}</span></div>`).join('')}</div>` : '<div class="empty">まだ学習記録はありません。</div>'}</section><section class="card ai-history-card"><div class="section-head"><h2>AIへの相談</h2><span class="small-note">最新${num(20, 'light')}件</span></div>${consultations.length ? `<div class="ai-history-list">${consultations.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(row.skillTitle || getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.requestLabel)}・${esc(row.providerLabel || 'チャットAI')}</p><span class="result-mark ${row.outcome === 'understood' ? 'ok' : row.outcome === 'still_difficult' ? 'ng' : ''}">${row.outcome === 'understood' ? '理解できた' : row.outcome === 'still_difficult' ? 'まだ難しい' : '結果未入力'}</span></article>`).join('')}</div>` : '<div class="empty">AIへの相談記録はまだありません。</div>'}</section><section class="card ai-insight-card"><div class="section-head"><h2>AIから戻した学習の見立て</h2><span class="small-note">復習候補として利用</span></div>${aiInsights.length ? `<div class="ai-insight-list">${aiInsights.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.summary)}</p><div class="ai-insight-tags">${row.difficultySkillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></article>`).join('')}</div>` : '<div class="empty">取り込んだ見立てはまだありません。</div>'}</section>`;
 }
 
 function route() {

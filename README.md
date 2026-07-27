@@ -1,6 +1,6 @@
 # Math Steps v3.1
 
-## v3.4 — AI Study Assist
+## v3.5 — AI Study Assist
 
 - 問題画面から「AIに相談する」を開けます。
 - ChatGPT、Gemini、Claude、Copilot、その他のチャットAI向けに相談文をコピーできます。
@@ -305,3 +305,8 @@ node scripts/validate-problems.mjs
 ## v3.3 採点エンジン
 
 文字列一致ではなく数学的同値を判定する `js/math-answer-engine.js` を追加しました。詳細は `ANSWER_ENGINE.md` を参照してください。
+
+
+## v3.5 AI Feedback Loop
+
+AIとの対話結果を構造化JSONとして取り込み、習熟度を直接書き換えずに復習候補へ反映します。詳細は `AI_FEEDBACK_LOOP.md` を参照してください。

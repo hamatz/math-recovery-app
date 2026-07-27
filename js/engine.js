@@ -16,12 +16,19 @@ export function chooseSession(state, count = 3) {
   const weakSkills = [...unlockedSkills].sort((a, b) => masteryFor(state, a.id).score - masteryFor(state, b.id).score);
   const selected = [];
 
+  const aiRecommended = (state.reviewRecommendations || [])
+    .filter(item => item.status === 'active')
+    .sort((a, b) => (b.confidence || 0) - (a.confidence || 0))
+    .map(item => getSkill(item.skillId))
+    .filter(skill => skill && unlockedSkills.some(item => item.id === skill.id));
+
   const addTemplate = skill => {
     const candidates = templates.filter(t => t.skillId === skill.id && !selected.some(s => s.id === t.id));
     if (candidates.length) selected.push(candidates[Math.floor(Math.random() * candidates.length)]);
   };
 
-  weakSkills.slice(0, 2).forEach(addTemplate);
+  aiRecommended.slice(0, 1).forEach(addTemplate);
+  weakSkills.slice(0, selected.length ? 1 : 2).forEach(addTemplate);
 
   const recentWrong = [...state.attempts].reverse().find(a => !a.correct);
   if (recentWrong) {
@@ -63,6 +70,15 @@ export function recordAttempt(state, payload) {
     independentCorrect: current.independentCorrect + (payload.correct && payload.hintsUsed === 0 && !payload.explanationViewed ? 1 : 0),
     lastSeen: attempt.at
   };
+
+  if (payload.correct && payload.hintsUsed === 0 && !payload.explanationViewed) {
+    const recommendation = (state.reviewRecommendations || []).find(item => item.skillId === payload.skillId && item.status === 'active');
+    if (recommendation) {
+      recommendation.status = 'resolved';
+      recommendation.resolvedAt = attempt.at;
+      recommendation.resolution = 'independent_correct';
+    }
+  }
 
   if (state.streak.lastStudyDate !== date) {
     const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);

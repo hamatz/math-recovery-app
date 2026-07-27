@@ -28,6 +28,7 @@ const AI_NAMES = {
 let activeContext = null;
 let onCopied = null;
 let onOutcome = null;
+let onFeedback = null;
 
 function esc(value = '') {
   return String(value).replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[char]));
@@ -67,6 +68,16 @@ function ensureSheet() {
           <button type="button" class="ghost-button" data-ai-outcome="still_difficult">まだ難しい</button>
         </div>
       </div>
+      <details id="ai-feedback-panel" class="ai-feedback-panel" hidden>
+        <summary>AIの見立てを学習に戻す</summary>
+        <p>相談したAIに分析用の依頼文を送り、返ってきたJSONを貼り付けます。AIの見立ては習熟度を直接変更せず、復習候補として扱います。</p>
+        <button id="ai-feedback-copy" class="secondary-button wide" type="button">分析依頼をコピー</button>
+        <label class="ai-feedback-input">AIから返ってきた内容
+          <textarea id="ai-feedback-text" rows="8" placeholder='{ "summary": "…", "difficulty_skill_ids": ["…"] }'></textarea>
+        </label>
+        <button id="ai-feedback-import" class="primary-button wide" type="button">内容を確認して取り込む</button>
+        <p id="ai-feedback-status" class="ai-copy-status" aria-live="polite"></p>
+      </details>
     </section>`);
 
   document.querySelector('#ai-study-close').addEventListener('click', closeAIStudyAssist);
@@ -75,6 +86,8 @@ function ensureSheet() {
   document.querySelector('#ai-provider').addEventListener('change', updatePreview);
   document.querySelector('#ai-copy-button').addEventListener('click', copyPrompt);
   document.querySelectorAll('[data-ai-outcome]').forEach(button => button.addEventListener('click', () => recordOutcome(button.dataset.aiOutcome)));
+  document.querySelector('#ai-feedback-copy').addEventListener('click', copyFeedbackPrompt);
+  document.querySelector('#ai-feedback-import').addEventListener('click', importFeedback);
 }
 
 function selectedRequestId() {
@@ -118,6 +131,100 @@ ${request.instruction}
 私の回答に誤りがある場合も、すぐに正答へ置き換えず、どこまで合っているかを先に示してください。`;
 }
 
+
+export function buildFeedbackPrompt(context) {
+  const candidates = (context.candidateSkills || []).map(skill => `- ${skill.id}: ${skill.title}`).join('\n');
+  return `先ほどの数学学習の相談内容と、私との対話を振り返ってください。
+
+目的は正答を出すことではなく、学習アプリが「どこへ戻るとよいか」を判断するための情報を作ることです。
+
+【選択できるスキル】
+${candidates || `- ${context.skillId}: ${context.skillTitle}`}
+
+【出力ルール】
+- 必ずJSONだけを返してください。Markdownやコードフェンスは禁止です。
+- difficulty_skill_ids には上記のIDだけを入れてください。
+- 会話だけでは判断できない場合は、無理に断定せず confidence を低くしてください。
+- 成績、性格、能力を断定しないでください。
+- summary と note は中学生本人が読んでも傷つかない、具体的で短い日本語にしてください。
+
+【JSON形式】
+{
+  "summary": "今回つまずいていた点の短い説明",
+  "difficulty_skill_ids": ["skill-id"],
+  "misconceptions": [
+    {
+      "skill_id": "skill-id",
+      "note": "観察できたつまずき",
+      "confidence": 0.0
+    }
+  ],
+  "recommended_action": "retry"
+}
+
+recommended_action は retry / review_prerequisite / continue のいずれかにしてください。`;
+}
+
+function extractJson(text) {
+  const cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('JSONが見つかりません。');
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+export function validateFeedback(raw, context) {
+  const allowed = new Map((context.candidateSkills || []).map(skill => [skill.id, skill]));
+  if (!allowed.size) allowed.set(context.skillId, { id: context.skillId, title: context.skillTitle });
+  const actions = new Set(['retry', 'review_prerequisite', 'continue']);
+  const ids = Array.isArray(raw.difficulty_skill_ids) ? raw.difficulty_skill_ids.filter(id => allowed.has(id)).slice(0, 5) : [];
+  const misconceptions = Array.isArray(raw.misconceptions) ? raw.misconceptions
+    .filter(item => item && allowed.has(item.skill_id))
+    .slice(0, 5)
+    .map(item => ({
+      skillId: item.skill_id,
+      skillTitle: allowed.get(item.skill_id).title,
+      note: String(item.note || '').trim().slice(0, 180),
+      confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0))
+    })) : [];
+  misconceptions.forEach(item => { if (!ids.includes(item.skillId)) ids.push(item.skillId); });
+  return {
+    summary: String(raw.summary || '').trim().slice(0, 240) || 'AIから短い見立てが返されました。',
+    difficultySkillIds: ids,
+    misconceptions,
+    recommendedAction: actions.has(raw.recommended_action) ? raw.recommended_action : 'retry'
+  };
+}
+
+async function copyFeedbackPrompt() {
+  if (!activeContext) return;
+  const status = document.querySelector('#ai-feedback-status');
+  try {
+    await copyText(buildFeedbackPrompt(activeContext));
+    status.textContent = '分析依頼をコピーしました。同じAIとの会話へ貼り付けてください。';
+  } catch (error) {
+    status.textContent = '自動コピーできませんでした。ブラウザのコピー許可をご確認ください。';
+  }
+}
+
+function importFeedback() {
+  const status = document.querySelector('#ai-feedback-status');
+  try {
+    const raw = extractJson(document.querySelector('#ai-feedback-text').value);
+    const feedback = validateFeedback(raw, activeContext);
+    if (!feedback.difficultySkillIds.length && feedback.recommendedAction !== 'continue') {
+      throw new Error('候補にあるスキルIDが含まれていません。');
+    }
+    onFeedback?.(feedback);
+    status.textContent = feedback.recommendedAction === 'continue'
+      ? '見立てを保存しました。追加の復習候補は作成していません。'
+      : `見立てを保存し、${feedback.difficultySkillIds.length}件を復習候補へ追加しました。`;
+    document.querySelector('#ai-feedback-import').disabled = true;
+  } catch (error) {
+    status.textContent = `取り込めませんでした：${error.message}`;
+  }
+}
+
 function updatePreview() {
   if (!activeContext) return;
   document.querySelector('#ai-study-preview').textContent = buildStudyPrompt(activeContext, selectedRequestId(), selectedProvider());
@@ -149,6 +256,7 @@ async function copyPrompt() {
     await copyText(prompt);
     status.textContent = 'コピーしました。利用するAIを開いて貼り付けてください。';
     document.querySelector('#ai-return-panel').hidden = false;
+    document.querySelector('#ai-feedback-panel').hidden = false;
     onCopied?.({ ...activeContext, requestId, requestLabel: REQUESTS[requestId].label, provider, providerLabel: AI_NAMES[provider], prompt });
   } catch (error) {
     status.textContent = '自動コピーできませんでした。「コピーする内容を確認」を開き、長押しでコピーしてください。';
@@ -162,6 +270,10 @@ function recordOutcome(outcome) {
     ? '理解できた記録を保存しました。元の問題をもう一度、自力で解いてみましょう。'
     : '「まだ難しい」と記録しました。基礎へ戻る候補として今後の学習に残します。';
   document.querySelector('#ai-return-panel').hidden = true;
+  document.querySelector('#ai-feedback-panel').hidden = true;
+  document.querySelector('#ai-feedback-text').value = '';
+  document.querySelector('#ai-feedback-status').textContent = '';
+  document.querySelector('#ai-feedback-import').disabled = false;
 }
 
 export function openAIStudyAssist(context, callbacks = {}) {
@@ -169,6 +281,7 @@ export function openAIStudyAssist(context, callbacks = {}) {
   activeContext = context;
   onCopied = callbacks.onCopied || null;
   onOutcome = callbacks.onOutcome || null;
+  onFeedback = callbacks.onFeedback || null;
   document.querySelector('#ai-copy-status').textContent = '';
   document.querySelector('#ai-return-panel').hidden = true;
   document.querySelector('#ai-study-sheet').hidden = false;
