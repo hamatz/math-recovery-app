@@ -1,11 +1,10 @@
+import { equivalentNumber, equivalentExpression, equivalentEquation, equivalentFunction, equivalentCoordinate, equivalentUnorderedPair, equivalentInequality } from '../math-answer-engine.js';
+
 const int = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const pick = values => values[int(0, values.length - 1)];
 const signed = n => n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`;
 const normalize = value => String(value).trim().replace(/[，,]/g, '').replace(/[−ー–]/g, '-');
-const numericEvaluator = expected => input => {
-  const value = Number(normalize(input));
-  return Number.isFinite(value) && Math.abs(value - expected) < 1e-9;
-};
+const numericEvaluator = expected => input => equivalentNumber(input, expected);
 
 const choiceEvaluator = expectedIds => input => {
   const expected = [...expectedIds].map(String).sort();
@@ -21,13 +20,7 @@ const fractionText = (numerator, denominator) => {
   const d = Math.abs(denominator) / divisor;
   return d === 1 ? String(n) : `${n}/${d}`;
 };
-const rationalEvaluator = (numerator, denominator) => input => {
-  const value = normalize(input).replace(/\s+/g, '');
-  const match = value.match(/^([+-]?\d+)\/([+-]?\d+)$/);
-  if (match && Number(match[2]) !== 0) return Math.abs(Number(match[1]) / Number(match[2]) - numerator / denominator) < 1e-9;
-  const decimal = Number(value);
-  return Number.isFinite(decimal) && Math.abs(decimal - numerator / denominator) < 1e-9;
-};
+const rationalEvaluator = (numerator, denominator) => input => equivalentNumber(input, numerator / denominator);
 
 const coefficientExpression = coefficient => {
   if (coefficient === 0) return '0';
@@ -36,17 +29,7 @@ const coefficientExpression = coefficient => {
   return `${coefficient}x`;
 };
 
-const linearExpressionEvaluator = expectedCoefficient => input => {
-  const value = normalize(input)
-    .toLowerCase()
-    .replace(/\s+/g, '')
-    .replace(/[×*]x$/g, 'x');
-  if (expectedCoefficient === 0) return value === '0' || value === '0x';
-  if (value === 'x' || value === '+x') return expectedCoefficient === 1;
-  if (value === '-x') return expectedCoefficient === -1;
-  const match = value.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))x$/);
-  return Boolean(match) && Math.abs(Number(match[1]) - expectedCoefficient) < 1e-9;
-};
+const linearExpressionEvaluator = expectedCoefficient => input => equivalentExpression(input, coefficientExpression(expectedCoefficient), { variables: ['x'] });
 
 const compactMath = value => normalize(value)
   .toLowerCase()
@@ -55,36 +38,13 @@ const compactMath = value => normalize(value)
   .replace(/×/g, '*')
   .replace(/²/g, '^2');
 
-const exactExpressionEvaluator = (...accepted) => input => {
-  const value = compactMath(input);
-  return accepted.map(compactMath).includes(value);
-};
+const exactExpressionEvaluator = (...accepted) => input => accepted.some(expected => String(expected).includes('=') || String(input).includes('=') ? equivalentFunction(input, expected) : equivalentExpression(input, expected));
 
-const pairEvaluator = (expectedX, expectedY) => input => {
-  const value = String(input).trim().toLowerCase().replace(/\s+/g, '').replace(/[()]/g, '');
-  const labelled = value.match(/x=?([+-]?\d+(?:\.\d+)?)[,，、;]y=?([+-]?\d+(?:\.\d+)?)/);
-  if (labelled) return Number(labelled[1]) === expectedX && Number(labelled[2]) === expectedY;
-  const plain = value.match(/^([+-]?\d+(?:\.\d+)?)[,，、;]([+-]?\d+(?:\.\d+)?)$/);
-  return Boolean(plain) && Number(plain[1]) === expectedX && Number(plain[2]) === expectedY;
-};
-
-const unorderedPairEvaluator = (a, b) => input => {
-  const value = String(input).trim().toLowerCase().replace(/\s+/g, '').replace(/x=/g, '').replace(/[{}()]/g, '');
-  const parts = value.split(/[,，、;]/).map(Number).filter(Number.isFinite);
-  const expected = [a, b].sort((x,y)=>x-y);
-  return parts.length === 2 && parts.sort((x,y)=>x-y).every((v,i)=>v === expected[i]);
-};
-
-const inequalityEvaluator = (variable, operator, boundary) => input => {
-  const normalized = String(input).trim().toLowerCase().replace(/\s+/g, '')
-    .replace(/≦|≤/g, '<=').replace(/≧|≥/g, '>=').replace(/＜/g, '<').replace(/＞/g, '>');
-  return normalized === `${variable}${operator}${boundary}`;
-};
-
-const ratioEvaluator = (left, right) => input => {
-  const normalized = String(input).trim().replace(/\s+/g, '').replace(/[：]/g, ':');
-  return normalized === `${left}:${right}`;
-};
+const pairEvaluator = (expectedX, expectedY) => input => equivalentCoordinate(input, expectedX, expectedY);
+const unorderedPairEvaluator = (a, b) => input => equivalentUnorderedPair(input, a, b);
+const inequalityEvaluator = (variable, operator, boundary) => input => equivalentInequality(input, variable, operator, boundary);
+const ratioEvaluator = (left, right) => input => normalizeSymbolsForRatio(input) === `${left}:${right}`;
+const normalizeSymbolsForRatio = value => String(value).trim().replace(/\s+/g, '').replace(/[：]/g, ':');
 
 const linearFunctionText = (a, b = 0) => {
   const xTerm = a === 1 ? 'x' : a === -1 ? '-x' : `${a}x`;
@@ -92,18 +52,14 @@ const linearFunctionText = (a, b = 0) => {
   return `y=${xTerm}${b > 0 ? `+${b}` : b}`;
 };
 
-const linearFunctionEvaluator = (a, b = 0) => input => {
-  const value = compactMath(input).replace(/−/g, '-');
-  const accepted = [linearFunctionText(a,b), linearFunctionText(a,b).replace('y=','')];
-  return accepted.map(compactMath).includes(value);
-};
+const linearFunctionEvaluator = (a, b = 0) => input => equivalentFunction(input, linearFunctionText(a, b));
 
 const slopeInterceptEvaluator = (a, b) => input => {
   const value = String(input).trim().toLowerCase().replace(/\s+/g,'').replace(/[()（）]/g,'').replace(/[，、]/g,',');
   const labelled = value.match(/a=?([+-]?\d+(?:\.\d+)?),b=?([+-]?\d+(?:\.\d+)?)/);
-  if (labelled) return Number(labelled[1]) === a && Number(labelled[2]) === b;
-  const plain = value.match(/^([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)$/);
-  return Boolean(plain) && Number(plain[1]) === a && Number(plain[2]) === b;
+  if (labelled) return equivalentNumber(labelled[1], a) && equivalentNumber(labelled[2], b);
+  const plain = value.match(/^([^,]+),([^,]+)$/);
+  return Boolean(plain) && equivalentNumber(plain[1], a) && equivalentNumber(plain[2], b);
 };
 
 const tableHtml = (xs, ys) => `<div class="math-table"><table><tr><th>x</th>${xs.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>y</th>${ys.map(y=>`<td>${y}</td>`).join('')}</tr></table></div>`;
@@ -142,11 +98,7 @@ const coordinateSvg = ({ points = [], line = null, lines = [], curve = null, xMi
   return `<div class="graph-wrap"><svg class="coordinate-graph" viewBox="0 0 ${width} ${height}" role="img" aria-label="座標平面"><defs><clipPath id="${clipId}"><rect x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/></clipPath></defs><rect class="graph-bg" x="${pad}" y="${pad}" width="${width-pad*2}" height="${height-pad*2}" rx="12"/>${grid.join('')}<line class="graph-axis" x1="${pad}" y1="${sy(0)}" x2="${width-pad}" y2="${sy(0)}"/><line class="graph-axis" x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${height-pad}"/><text class="graph-axis-label" x="${width-pad+10}" y="${sy(0)+5}">x</text><text class="graph-axis-label" x="${sx(0)+8}" y="${pad-10}">y</text>${labels.join('')}<g clip-path="url(#${clipId})">${path}</g>${dots}</svg></div>`;
 };
 
-const coordinateEvaluator = (x, y) => input => {
-  const value = String(input).trim().replace(/[()（）\s]/g,'').replace(/[，、]/g,',');
-  const parts = value.split(',').map(Number);
-  return parts.length === 2 && parts[0] === x && parts[1] === y;
-};
+const coordinateEvaluator = (x, y) => input => equivalentCoordinate(input, x, y);
 
 
 const textEvaluator = (...accepted) => input => {
@@ -1159,7 +1111,7 @@ export const templates = [
   {
     id: 'pattern-table-01', skillId: 'patterns-sequences', title: '表からnの式を作る', difficulty: 4,
     generate() {
-      const a=pick([2,3,4,5]), b=int(-3,6), ns=[1,2,3,4], vals=ns.map(n=>a*n+b), answer=`${a}n${b>=0?`+${b}`:b}`;
+      const a=pick([2,3,4,5]), b=pick([-3,-2,-1,1,2,3,4,5,6]), ns=[1,2,3,4], vals=ns.map(n=>a*n+b), answer=`${a}n${b>=0?`+${b}`:b}`;
       return { prompt:`次の表で、番号を$n$、個数を$y$とします。$y$を$n$の式で表しなさい。<br>${tableHtml(ns,vals)}<span class="small-note">例：3n+1</span>`, answer, evaluate:exactExpressionEvaluator(answer,`y=${answer}`), invalidAnswers:[`${b}n+${a}`,`${a}n`], hints:['nが1増えるとき、yがいくつ増えるかを見ます。','n=0まで戻した値が定数項です。'], explanation:[`1増えるごとに ${a} 増えるので、nの係数は ${a}`,`$n=1$ のとき ${a}+b=${vals[0]}$ より定数項は ${b}`,`答えは ${answer}`], commonMistake:'最初の表の値をそのまま定数項にしない。増え方と開始位置を分ける。' };
     }
   }

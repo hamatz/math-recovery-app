@@ -1,41 +1,26 @@
-const KEYS = [
-  ['7', '8', '9', 'backspace'],
-  ['4', '5', '6', 'sign'],
-  ['1', '2', '3', 'fraction'],
-  ['0', 'decimal', 'clear', 'done']
-];
+import { INPUT_PROFILES, expandProfileRows } from './math-input-profiles.js';
+import { normalizeMathInput, displayMathInput } from './math-input-parser.js';
 
 const LABELS = {
-  backspace: '⌫',
-  sign: '±',
-  fraction: '/',
-  decimal: '.',
-  clear: 'クリア',
-  done: 'OK'
+  backspace: '⌫', sign: '±', fraction: '/', decimal: '.', clear: 'クリア', done: 'OK',
+  equals: '=', plus: '+', minus: '−', lparen: '(', rparen: ')', square: '²', root: '√',
+  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '≤', 'greater-equal': '≥'
+};
+
+const VALUES = {
+  equals: '=', plus: '+', minus: '-', lparen: '(', rparen: ')', square: '^2', root: '√',
+  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '<=', 'greater-equal': '>='
 };
 
 let activeInput = null;
+let activeSpec = { profile: 'integer', variables: [], extraKeys: [] };
 let sheet = null;
 
-function normalize(value) {
-  let next = String(value || '').replace(/[^0-9.\/-]/g, '');
-  const negative = next.startsWith('-');
-  next = next.replace(/-/g, '');
-
-  const slashIndex = next.indexOf('/');
-  if (slashIndex >= 0) {
-    const numerator = next.slice(0, slashIndex).replace(/\//g, '');
-    const denominator = next.slice(slashIndex + 1).replace(/\//g, '');
-    next = `${numerator}/${denominator}`;
-  }
-
-  const parts = next.split('/');
-  next = parts.map(part => {
-    const dotIndex = part.indexOf('.');
-    return dotIndex < 0 ? part : part.slice(0, dotIndex + 1) + part.slice(dotIndex + 1).replace(/\./g, '');
-  }).join('/');
-
-  return `${negative && next ? '-' : ''}${next}`;
+function specFor(input) {
+  const profile = input?.dataset.mathProfile || 'integer';
+  const variables = (input?.dataset.mathVariables || '').split(',').map(v => v.trim()).filter(Boolean);
+  const extraKeys = (input?.dataset.mathExtraKeys || '').split(',').map(v => v.trim()).filter(Boolean);
+  return { profile, variables, extraKeys };
 }
 
 function emitInput() {
@@ -44,30 +29,58 @@ function emitInput() {
 
 function setValue(value) {
   if (!activeInput) return;
-  activeInput.value = normalize(value);
+  activeInput.value = normalizeMathInput(value, activeSpec);
   emitInput();
+}
+
+function appendToken(token) {
+  if (!activeInput) return;
+  const current = activeInput.value || '';
+  if (token === '^2' && (!current || current.endsWith('^2'))) return;
+  setValue(current + token);
 }
 
 function applyKey(key) {
   if (!activeInput) return;
   const current = activeInput.value || '';
 
-  if (/^\d$/.test(key)) setValue(current + key);
+  if (/^\d$/.test(key) || activeSpec.variables.includes(key) || activeSpec.extraKeys.includes(key)) appendToken(key);
   else if (key === 'backspace') setValue(current.slice(0, -1));
   else if (key === 'clear') setValue('');
   else if (key === 'sign') {
     if (!current) setValue('-');
     else setValue(current.startsWith('-') ? current.slice(1) : `-${current}`);
-  } else if (key === 'decimal') {
-    const part = current.split('/').at(-1);
-    if (!part.includes('.')) setValue(current + '.');
-  } else if (key === 'fraction') {
-    if (!current.includes('/')) setValue(current + '/');
-  } else if (key === 'done') {
+  } else if (key === 'decimal') appendToken('.');
+  else if (key === 'fraction') appendToken('/');
+  else if (VALUES[key]) appendToken(VALUES[key]);
+  else if (key === 'done') {
     const target = activeInput;
     closeMathKeyboard();
     if (target.dataset.mathSubmit === 'true') target.closest('form')?.requestSubmit();
   }
+}
+
+function keyAria(key) {
+  return {
+    backspace: '1文字消す', sign: '正負を切り替える', fraction: '分数線または割り算', decimal: '小数点',
+    clear: '入力をクリア', done: '入力を確定', equals: 'イコール', plus: 'プラス', minus: 'マイナス',
+    lparen: '左かっこ', rparen: '右かっこ', square: '2乗', root: '平方根', comma: 'カンマ',
+    colon: '比の記号', less: '小なり', greater: '大なり', 'less-equal': '以下', 'greater-equal': '以上'
+  }[key] || key;
+}
+
+function renderKeys() {
+  if (!sheet) return;
+  const profile = INPUT_PROFILES[activeSpec.profile] || INPUT_PROFILES.expression;
+  const rows = expandProfileRows(activeSpec);
+  const grid = sheet.querySelector('.math-keyboard-grid');
+  grid.style.setProperty('--math-keyboard-columns', String(profile.columns || 4));
+  grid.dataset.profile = activeSpec.profile;
+  grid.innerHTML = rows.flatMap((row, rowIndex) => row.map(key =>
+    `<button type="button" class="math-key math-key-${key}" data-row="${rowIndex}" data-math-key="${key}" aria-label="${keyAria(key)}">${LABELS[key] || key}</button>`
+  )).join('');
+  const modeLabel = sheet.querySelector('#math-keyboard-mode');
+  if (modeLabel) modeLabel.textContent = profile.label || '答えを入力';
 }
 
 function ensureSheet() {
@@ -78,10 +91,8 @@ function ensureSheet() {
   sheet.setAttribute('aria-label', '数学入力キーボード');
   sheet.innerHTML = `
     <div class="math-keyboard-grip" aria-hidden="true"></div>
-    <div class="math-keyboard-preview"><span>答え</span><strong id="math-keyboard-value">0</strong></div>
-    <div class="math-keyboard-grid">
-      ${KEYS.flat().map(key => `<button type="button" class="math-key math-key-${key}" data-math-key="${key}" aria-label="${key === 'backspace' ? '1文字消す' : key === 'sign' ? '正負を切り替える' : key === 'fraction' ? '分数線' : key === 'decimal' ? '小数点' : key === 'clear' ? '入力をクリア' : key === 'done' ? '入力を確定' : key}">${LABELS[key] || key}</button>`).join('')}
-    </div>`;
+    <div class="math-keyboard-preview"><span id="math-keyboard-mode">答えを入力</span><strong id="math-keyboard-value">0</strong></div>
+    <div class="math-keyboard-grid"></div>`;
   document.body.appendChild(sheet);
   sheet.addEventListener('click', event => {
     const button = event.target.closest('[data-math-key]');
@@ -92,7 +103,7 @@ function ensureSheet() {
 
 function updatePreview() {
   const preview = sheet?.querySelector('#math-keyboard-value');
-  if (preview) preview.textContent = activeInput?.value || '0';
+  if (preview) preview.textContent = displayMathInput(activeInput?.value) || '0';
 }
 
 export function openMathKeyboard(input) {
@@ -100,9 +111,12 @@ export function openMathKeyboard(input) {
   ensureSheet();
   activeInput?.classList.remove('math-input-active');
   activeInput = input;
+  activeSpec = specFor(input);
   activeInput.classList.add('math-input-active');
+  renderKeys();
   sheet.hidden = false;
   document.body.classList.add('math-keyboard-open');
+  document.body.dataset.mathKeyboardProfile = activeSpec.profile;
   updatePreview();
   activeInput.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
@@ -113,6 +127,7 @@ export function closeMathKeyboard() {
   activeInput = null;
   sheet.hidden = true;
   document.body.classList.remove('math-keyboard-open');
+  delete document.body.dataset.mathKeyboardProfile;
 }
 
 export function initMathKeyboard() {
