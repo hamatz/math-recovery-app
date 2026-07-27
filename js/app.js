@@ -3,6 +3,7 @@ import { roadmapStages, skills, templates, getSkill } from './data/problems.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
 import { initMathKeyboard, openMathKeyboard, closeMathKeyboard } from './math-keyboard.js';
 import { inferInputSpec } from './math-input-profiles.js';
+import { openAIStudyAssist, closeAIStudyAssist } from './ai-study-assist.js';
 
 const app = document.querySelector('#app');
 const menu = document.querySelector('#menu');
@@ -10,6 +11,7 @@ const menuButton = document.querySelector('#menu-button');
 let state = loadState();
 let session = null;
 let diagnosticResult = null;
+let activeAIConsultationId = null;
 
 
 function mathInputAttrs(problemOrAnswer = '') {
@@ -17,6 +19,77 @@ function mathInputAttrs(problemOrAnswer = '') {
   const variables = spec.variables.join(',');
   const extraKeys = spec.extraKeys.join(',');
   return `data-math-profile="${spec.profile}" data-math-variables="${variables}" data-math-extra-keys="${extraKeys}"`;
+}
+
+function textOnly(html = '') {
+  const node = document.createElement('div');
+  node.innerHTML = String(html);
+  return (node.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function aiLearningContext(item) {
+  const skill = getSkill(item.template.skillId);
+  const prerequisiteSkills = (skill?.prerequisites || []).map(getSkill).filter(Boolean);
+  const strongSkills = prerequisiteSkills
+    .filter(base => masteryFor(state, base.id).score >= 60)
+    .map(base => base.title);
+  const weakSkills = prerequisiteSkills
+    .filter(base => masteryFor(state, base.id).score < 60)
+    .map(base => base.title);
+  if (item.attemptCount > 0 && !weakSkills.includes(skill.title)) weakSkills.unshift(skill.title);
+  return {
+    problemId: item.template.id,
+    skillId: item.template.skillId,
+    skillTitle: skill?.title || item.template.skillId,
+    problemText: textOnly(item.problem.prompt),
+    currentAnswer: document.querySelector('#answer-input')?.value || '',
+    attemptCount: item.attemptCount || 0,
+    hintsUsed: item.hintsUsed || 0,
+    explanationViewed: Boolean(item.explanationViewed),
+    strongSkills,
+    weakSkills
+  };
+}
+
+function startAIConsultation(item) {
+  closeMathKeyboard();
+  activeAIConsultationId = null;
+  openAIStudyAssist(aiLearningContext(item), {
+    onCopied: payload => {
+      state.aiConsultations ||= [];
+      const record = {
+        id: crypto.randomUUID?.() || `ai-${Date.now()}`,
+        at: new Date().toISOString(),
+        problemId: payload.problemId,
+        skillId: payload.skillId,
+        skillTitle: payload.skillTitle,
+        problemText: payload.problemText,
+        currentAnswer: payload.currentAnswer,
+        attemptCount: payload.attemptCount,
+        hintsUsed: payload.hintsUsed,
+        explanationViewed: payload.explanationViewed,
+        requestType: payload.requestId,
+        requestLabel: payload.requestLabel,
+        provider: payload.provider,
+        providerLabel: payload.providerLabel,
+        outcome: null
+      };
+      state.aiConsultations.push(record);
+      activeAIConsultationId = record.id;
+      saveState(state);
+    },
+    onOutcome: outcome => {
+      const record = (state.aiConsultations || []).find(entry => entry.id === activeAIConsultationId);
+      if (record) {
+        record.outcome = outcome;
+        record.outcomeAt = new Date().toISOString();
+        saveState(state);
+      }
+      if (outcome === 'still_difficult') {
+        item.hintsUsed = Math.max(item.hintsUsed || 0, 1);
+      }
+    }
+  });
 }
 
 const stage1ReviewUnits = [
@@ -539,6 +612,7 @@ function renderPractice() {
       <div class="button-row">
         ${problem.breakdown ? '<button id="breakdown-button" class="secondary-button" type="button">問題を小さくほどく</button>' : '<button id="hint-button" class="secondary-button" type="button">最初の一手を見る</button>'}
         <button id="explanation-button" class="ghost-button" type="button">解説を見る</button>
+        <button id="ai-consult-button" class="ai-consult-button" type="button"><span aria-hidden="true">AI</span> AIに相談する</button>
       </div>
       <div id="support-area"></div>
     </section>`;
@@ -546,6 +620,7 @@ function renderPractice() {
   document.querySelector('#hint-button')?.addEventListener('click', () => showHint(item));
   document.querySelector('#breakdown-button')?.addEventListener('click', () => startBreakdown(item));
   document.querySelector('#explanation-button').addEventListener('click', () => showExplanation(item));
+  document.querySelector('#ai-consult-button').addEventListener('click', () => startAIConsultation(item));
   openMathKeyboard(document.querySelector('#answer-input'));
   typeset();
 }
@@ -864,7 +939,8 @@ function renderSkills() {
 
 function renderHistory() {
   const rows = [...state.attempts].reverse().slice(0, 50);
-  app.innerHTML = `<section class="hero"><p class="eyebrow">Study record</p><h1>できなかった記録も、次の出題に使います。</h1><p class="lead">間違いは失敗ではなく、戻る場所を見つけるための情報です。</p></section><section class="card"><div class="section-head"><h2>最近の回答</h2><span class="small-note">最新${num(50, 'light')}件</span></div>${rows.length ? `<div class="history-list">${rows.map(row => `<div class="history-row"><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><span>${esc(getSkill(row.skillId)?.title || row.skillId)}</span><span class="result-mark ${row.correct ? 'ok' : 'ng'}">${row.correct ? (row.hintsUsed === 0 && !row.explanationViewed ? '自力正解' : '正解') : '不正解'}</span></div>`).join('')}</div>` : '<div class="empty">まだ学習記録はありません。</div>'}</section>`;
+  const consultations = [...(state.aiConsultations || [])].reverse().slice(0, 20);
+  app.innerHTML = `<section class="hero"><p class="eyebrow">Study record</p><h1>できなかった記録も、次の出題に使います。</h1><p class="lead">間違いもAIへの相談も、戻る場所を見つけるための情報です。</p></section><section class="card"><div class="section-head"><h2>最近の回答</h2><span class="small-note">最新${num(50, 'light')}件</span></div>${rows.length ? `<div class="history-list">${rows.map(row => `<div class="history-row"><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><span>${esc(getSkill(row.skillId)?.title || row.skillId)}</span><span class="result-mark ${row.correct ? 'ok' : 'ng'}">${row.correct ? (row.hintsUsed === 0 && !row.explanationViewed ? '自力正解' : '正解') : '不正解'}</span></div>`).join('')}</div>` : '<div class="empty">まだ学習記録はありません。</div>'}</section><section class="card ai-history-card"><div class="section-head"><h2>AIへの相談</h2><span class="small-note">最新${num(20, 'light')}件</span></div>${consultations.length ? `<div class="ai-history-list">${consultations.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(row.skillTitle || getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.requestLabel)}・${esc(row.providerLabel || 'チャットAI')}</p><span class="result-mark ${row.outcome === 'understood' ? 'ok' : row.outcome === 'still_difficult' ? 'ng' : ''}">${row.outcome === 'understood' ? '理解できた' : row.outcome === 'still_difficult' ? 'まだ難しい' : '結果未入力'}</span></article>`).join('')}</div>` : '<div class="empty">AIへの相談記録はまだありません。</div>'}</section>`;
 }
 
 function route() {

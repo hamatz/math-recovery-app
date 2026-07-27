@@ -601,3 +601,171 @@ body[data-math-keyboard-profile=expression] .app-shell, body[data-math-keyboard-
 
 .math-keyboard-grid[data-profile=expression] .math-key, .math-keyboard-grid[data-profile=linear-expression] .math-key, .math-keyboard-grid[data-profile=quadratic-expression] .math-key, .math-keyboard-grid[data-profile=function] .math-key, .math-keyboard-grid[data-profile=inequality] .math-key { min-height: 44px; font-size: 18px; }
 .math-key-square { font-size: 16px !important; }
+
+/* v3.4 AI Study Assist */
+.ai-consult-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #a8aaa2;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f8faf7, #edf2ec);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ai-consult-button span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #52645a;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+.ai-study-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1190;
+  background: rgba(30, 29, 25, .42);
+  backdrop-filter: blur(3px);
+}
+.ai-study-backdrop[hidden], .ai-study-sheet[hidden] { display: none; }
+.ai-study-sheet {
+  position: fixed;
+  z-index: 1200;
+  left: 50%;
+  bottom: 0;
+  width: min(720px, 100%);
+  max-height: min(88vh, 820px);
+  overflow-y: auto;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 8px max(20px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 1px solid rgba(125, 119, 107, .35);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  background: #fbfaf6;
+  box-shadow: 0 -24px 70px rgba(34, 31, 26, .28);
+}
+.ai-study-handle {
+  width: 42px;
+  height: 4px;
+  margin: 2px auto 14px;
+  border-radius: 999px;
+  background: #c9c4b9;
+}
+.ai-study-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: flex-start;
+}
+.ai-study-head h2 { margin: 2px 0 0; }
+.ai-study-head .eyebrow { margin: 0; }
+.ai-study-intro {
+  margin: 14px 0 20px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.ai-study-options {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.ai-study-options legend,
+.ai-study-select {
+  margin-bottom: 10px;
+  font-weight: 800;
+}
+.ai-study-options label {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  cursor: pointer;
+}
+.ai-study-options input { width: 18px; height: 18px; }
+.ai-study-select {
+  display: grid;
+  gap: 8px;
+}
+.ai-study-select select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #c8c4b9;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.ai-study-preview-wrap {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #f3f1ea;
+}
+.ai-study-preview-wrap summary {
+  padding: 13px 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ai-study-preview {
+  margin: 0;
+  padding: 0 14px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #4e4b44;
+  font-family: inherit;
+  font-size: .9rem;
+  line-height: 1.75;
+}
+.ai-copy-status {
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  color: #466052;
+  font-weight: 700;
+  text-align: center;
+}
+.ai-return-panel {
+  margin-top: 14px;
+  padding: 17px;
+  border-radius: 15px;
+  background: #eef2ed;
+}
+.ai-return-panel strong { display: block; font-size: 1.05rem; }
+.ai-return-panel p { margin: 6px 0 14px; color: var(--muted); }
+body.ai-study-open { overflow: hidden; }
+.ai-history-card { margin-top: 20px; }
+.ai-history-list { display: grid; }
+.ai-history-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, .7fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.ai-history-list article:first-child { border-top: 0; }
+.ai-history-list article > div { display: flex; flex-direction: column; gap: 3px; }
+.ai-history-list article p { margin: 0; color: var(--muted); }
+@media (max-width: 620px) {
+  .problem-card .button-row { align-items: stretch; }
+  .problem-card .button-row > button { width: 100%; }
+  .ai-study-sheet { max-height: 92vh; border-radius: 20px 20px 0 0; }
+  .ai-history-list article { grid-template-columns: 1fr auto; }
+  .ai-history-list article p { grid-column: 1 / -1; grid-row: 2; }
+}
