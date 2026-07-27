@@ -581,12 +581,14 @@ h2 { font-size: 25px; }
 .math-keyboard-preview span { font-size: 13px; color: var(--muted); }
 .math-keyboard-preview strong { max-width: 75%; overflow: hidden; text-overflow: ellipsis; font-size: 25px; font-variant-numeric: tabular-nums; }
 .math-keyboard-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; max-width: 520px; margin: 0 auto; }
+.math-keyboard-grid.expression { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 600px; }
 .math-key { min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; font-size: 21px; font-weight: 700; box-shadow: 0 2px 0 rgba(61, 48, 35, .08); touch-action: manipulation; }
 .math-key:active { transform: translateY(1px); box-shadow: none; }
-.math-key-sign, .math-key-fraction, .math-key-decimal, .math-key-backspace { background: #f2eee6; }
+.math-key-sign, .math-key-fraction, .math-key-decimal, .math-key-backspace, .math-key-equals, .math-key-plus, .math-key-minus, .math-key-lparen, .math-key-rparen, .math-key-square, .math-key-root, .math-key-comma { background: #f2eee6; }
 .math-key-clear { font-size: 14px; }
 .math-key-done { background: var(--ink); color: #fff; border-color: var(--ink); }
 body.math-keyboard-open .app-shell { padding-bottom: 330px; }
+body[data-math-keyboard-profile=expression] .app-shell, body[data-math-keyboard-profile=linear-expression] .app-shell, body[data-math-keyboard-profile=quadratic-expression] .app-shell, body[data-math-keyboard-profile=function] .app-shell, body[data-math-keyboard-profile=inequality] .app-shell { padding-bottom: 390px; }
 @media (max-width: 380px) {
   .math-keyboard { padding-top: 6px; }
   .math-keyboard-preview { min-height: 34px; margin-bottom: 5px; }
@@ -594,4 +596,8 @@ body.math-keyboard-open .app-shell { padding-bottom: 330px; }
   .math-keyboard-grid { gap: 6px; }
   .math-key { min-height: 44px; border-radius: 12px; font-size: 19px; }
   body.math-keyboard-open .app-shell { padding-bottom: 300px; }
+  body[data-math-keyboard-profile=expression] .app-shell, body[data-math-keyboard-profile=linear-expression] .app-shell, body[data-math-keyboard-profile=quadratic-expression] .app-shell, body[data-math-keyboard-profile=function] .app-shell, body[data-math-keyboard-profile=inequality] .app-shell { padding-bottom: 360px; }
 }
+
+.math-keyboard-grid[data-profile=expression] .math-key, .math-keyboard-grid[data-profile=linear-expression] .math-key, .math-keyboard-grid[data-profile=quadratic-expression] .math-key, .math-keyboard-grid[data-profile=function] .math-key, .math-keyboard-grid[data-profile=inequality] .math-key { min-height: 44px; font-size: 18px; }
+.math-key-square { font-size: 16px !important; }

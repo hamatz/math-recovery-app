@@ -2,6 +2,7 @@ import { loadState, saveState, clearState, exportState, importState } from './st
 import { roadmapStages, skills, templates, getSkill } from './data/problems.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
 import { initMathKeyboard, openMathKeyboard, closeMathKeyboard } from './math-keyboard.js';
+import { inferInputSpec } from './math-input-profiles.js';
 
 const app = document.querySelector('#app');
 const menu = document.querySelector('#menu');
@@ -9,6 +10,14 @@ const menuButton = document.querySelector('#menu-button');
 let state = loadState();
 let session = null;
 let diagnosticResult = null;
+
+
+function mathInputAttrs(problemOrAnswer = '') {
+  const spec = inferInputSpec(problemOrAnswer);
+  const variables = spec.variables.join(',');
+  const extraKeys = spec.extraKeys.join(',');
+  return `data-math-profile="${spec.profile}" data-math-variables="${variables}" data-math-extra-keys="${extraKeys}"`;
+}
 
 const stage1ReviewUnits = [
   { id: 'foundation', order: 1, title: '計算の土台を確認', shortTitle: '計算の土台を3問で確認', description: '分数・割合、正負の数、文字式、分配法則を横断して確認します。', skillIds: ['whole-four-operations', 'fraction-four-operations', 'percentage-basic', 'negative-power', 'like-terms', 'distributive'], kind: 'checkpoint' },
@@ -137,7 +146,7 @@ function renderDiagnostic() {
       <div class="diagnostic-progress"><div style="width:${Math.round((session.index / session.items.length) * 100)}%"></div></div>
       <div class="problem-text">${problem.prompt}</div>
       <form id="diagnostic-answer-form" class="answer-form">
-        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="diagnostic-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="diagnostic-answer-input">答えを入力</label><input id="diagnostic-answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" required>`}
+        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="diagnostic-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="diagnostic-answer-input">答えを入力</label><input id="diagnostic-answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input ${mathInputAttrs(problem)} data-math-submit="true" required>`}
         <button class="primary-button" type="submit">${session.index + 1 === session.items.length ? '診断を終える' : '回答して次へ'}</button>
       </form>
       <div id="diagnostic-feedback" aria-live="polite"></div>
@@ -304,7 +313,7 @@ function startExamSet(id) {
 function renderExamSet() {
   if (!activeExamSet) { navigate('/exam-sets'); return renderExamSets(); }
   const {definition,generated}=activeExamSet;
-  app.innerHTML=`<section class="hero compact-hero"><p class="eyebrow">Entrance exam set</p><h1>${esc(definition.title)}</h1><p class="lead">前の小問が分からなくても、解ける小問から進めて構いません。</p></section><section class="card exam-sheet"><div class="exam-stem">${esc(generated.stem)}</div><form id="exam-set-form">${generated.questions.map(q=>`<fieldset class="exam-question"><legend><strong>${esc(q.label)}</strong> ${esc(q.prompt)}</legend>${q.choices?`<div class="answer-choices">${q.choices.map(c=>`<label class="answer-choice"><input type="radio" name="${esc(q.id)}" value="${esc(c.id)}"><span class="choice-symbol">${esc(c.id)}</span><span>${esc(c.label)}</span></label>`).join('')}</div>`:`<div class="exam-input-row"><input class="answer-input math-input" type="text" inputmode="none" name="${esc(q.id)}" autocomplete="off" readonly data-math-input placeholder="${esc(q.placeholder||'')}">${q.suffix?`<span>${esc(q.suffix)}</span>`:''}</div>`}</fieldset>`).join('')}<button class="primary-button wide" type="submit">採点する</button></form><button id="exam-cancel" class="ghost-button wide" type="button">大問一覧へ戻る</button></section>`;
+  app.innerHTML=`<section class="hero compact-hero"><p class="eyebrow">Entrance exam set</p><h1>${esc(definition.title)}</h1><p class="lead">前の小問が分からなくても、解ける小問から進めて構いません。</p></section><section class="card exam-sheet"><div class="exam-stem">${esc(generated.stem)}</div><form id="exam-set-form">${generated.questions.map(q=>`<fieldset class="exam-question"><legend><strong>${esc(q.label)}</strong> ${esc(q.prompt)}</legend>${q.choices?`<div class="answer-choices">${q.choices.map(c=>`<label class="answer-choice"><input type="radio" name="${esc(q.id)}" value="${esc(c.id)}"><span class="choice-symbol">${esc(c.id)}</span><span>${esc(c.label)}</span></label>`).join('')}</div>`:`<div class="exam-input-row"><input class="answer-input math-input" type="text" inputmode="none" name="${esc(q.id)}" autocomplete="off" readonly data-math-input ${mathInputAttrs(q)} placeholder="${esc(q.placeholder||'')}">${q.suffix?`<span>${esc(q.suffix)}</span>`:''}</div>`}</fieldset>`).join('')}<button class="primary-button wide" type="submit">採点する</button></form><button id="exam-cancel" class="ghost-button wide" type="button">大問一覧へ戻る</button></section>`;
   document.querySelector('#exam-set-form').addEventListener('submit',finishExamSet);
   document.querySelector('#exam-cancel').addEventListener('click',()=>{activeExamSet=null;navigate('/exam-sets');renderExamSets();});
   typeset();
@@ -523,7 +532,7 @@ function renderPractice() {
       </div>
       <div class="problem-text">${problem.prompt}</div>
       <form id="answer-form" class="answer-form">
-        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="answer-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="answer-input">答えを入力</label><input id="answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" aria-describedby="feedback" required>`}
+        ${problem.choices ? `<fieldset class="choice-fieldset"><legend class="answer-label">${problem.choiceMode === 'multiple' ? '当てはまるものをすべて選ぶ' : '最も適切なものを1つ選ぶ'}</legend><div class="answer-choices">${problem.choices.map(choice => `<label class="answer-choice"><input type="${problem.choiceMode === 'multiple' ? 'checkbox' : 'radio'}" name="answer-choice" value="${esc(choice.id)}"><span class="choice-symbol">${esc(choice.id)}</span><span>${esc(choice.label)}</span></label>`).join('')}</div></fieldset>` : `<label class="answer-label" for="answer-input">答えを入力</label><input id="answer-input" class="answer-input math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input ${mathInputAttrs(problem)} data-math-submit="true" aria-describedby="feedback" required>`}
         <button class="primary-button" type="submit">答える</button>
       </form>
       <div id="feedback" aria-live="polite"></div>
@@ -602,7 +611,7 @@ function renderBreakdownStep(item) {
   const progress = `${item.breakdownIndex + 1} / ${item.problem.breakdown.length}`;
   const control = step.options
     ? `<div class="breakdown-options">${step.options.map(option => `<button class="choice-button" type="button" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`
-    : `<form id="breakdown-form" class="mini-answer-form"><input id="breakdown-input" class="answer-input compact math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input data-math-submit="true" required><button class="primary-button" type="submit">確認する</button></form>`;
+    : `<form id="breakdown-form" class="mini-answer-form"><input id="breakdown-input" class="answer-input compact math-input" type="text" inputmode="none" autocomplete="off" readonly data-math-input ${mathInputAttrs(step)} data-math-submit="true" required><button class="primary-button" type="submit">確認する</button></form>`;
   document.querySelector('#support-area').innerHTML = `<div class="breakdown-panel"><div class="breakdown-head"><h3>問題を小さくほどく</h3><span>${num(progress, 'light')}</span></div><p class="breakdown-question">${esc(step.question)}</p>${control}<div id="breakdown-feedback" aria-live="polite"></div></div>`;
   document.querySelectorAll('.choice-button').forEach(button => button.addEventListener('click', () => checkBreakdown(item, button.dataset.value)));
   document.querySelector('#breakdown-form')?.addEventListener('submit', event => { event.preventDefault(); checkBreakdown(item, document.querySelector('#breakdown-input').value); });
