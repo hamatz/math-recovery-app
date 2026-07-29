@@ -1,6 +1,6 @@
 # Math Steps
 
-## v3.7 — Input Widget Foundation
+## v3.7.1 — Input Widget Foundation
 
 入力不能問題を最優先で解消するため、Math KeyboardをInput Widget基盤へ移行しました。座標はx成分とy成分を独立して編集し、`(-3,-4)` のように両方が負の座標も入力できます。
 
@@ -338,3 +338,8 @@ node scripts/validate-problems.mjs
 ## v3.5 AI Feedback Loop
 
 AIとの対話結果を構造化JSONとして取り込み、習熟度を直接書き換えずに復習候補へ反映します。詳細は `AI_FEEDBACK_LOOP.md` を参照してください。
+
+
+## v3.7.1 座標入力の修正
+
+座標専用キーボードで、負数を直感的に入力できるよう `±` ではなく明示的な `−` キーを表示します。`− → 3 → , → − → 4` で `(-3,-4)` を入力できます。

@@ -34,7 +34,7 @@ registerInputWidget({
 
     if (key === 'clear') return '';
     if (key === 'comma') return compose({ ...parts, hasComma: true });
-    if (key === 'sign') {
+    if (key === 'sign' || key === 'minus') {
       parts[target] = toggleSign(parts[target]);
       return compose(parts);
     }
