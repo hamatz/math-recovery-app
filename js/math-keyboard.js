@@ -4,23 +4,26 @@ import { normalizeMathInput, displayMathInput } from './math-input-parser.js';
 const LABELS = {
   backspace: '⌫', sign: '±', fraction: '/', decimal: '.', clear: 'クリア', done: 'OK',
   equals: '=', plus: '+', minus: '−', lparen: '(', rparen: ')', square: '²', root: '√',
-  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '≤', 'greater-equal': '≥'
+  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '≤', 'greater-equal': '≥',
+  angle: '∠', triangle: '△', congruent: '≡', similar: '∽', parallel: '∥', perpendicular: '⊥', cube: '³'
 };
 
 const VALUES = {
   equals: '=', plus: '+', minus: '-', lparen: '(', rparen: ')', square: '^2', root: '√',
-  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '<=', 'greater-equal': '>='
+  comma: ',', colon: ':', less: '<', greater: '>', 'less-equal': '<=', 'greater-equal': '>=',
+  angle: '∠', triangle: '△', congruent: '≡', similar: '∽', parallel: '∥', perpendicular: '⊥', cube: '^3'
 };
 
 let activeInput = null;
-let activeSpec = { profile: 'integer', variables: [], extraKeys: [] };
+let activeSpec = { profile: 'integer', variables: [], geometryLabels: [], extraKeys: [] };
 let sheet = null;
 
 function specFor(input) {
   const profile = input?.dataset.mathProfile || 'integer';
   const variables = (input?.dataset.mathVariables || '').split(',').map(v => v.trim()).filter(Boolean);
+  const geometryLabels = (input?.dataset.mathGeometryLabels || '').split(',').map(v => v.trim()).filter(Boolean);
   const extraKeys = (input?.dataset.mathExtraKeys || '').split(',').map(v => v.trim()).filter(Boolean);
-  return { profile, variables, extraKeys };
+  return { profile, variables, geometryLabels, extraKeys };
 }
 
 function emitInput() {
@@ -44,7 +47,7 @@ function applyKey(key) {
   if (!activeInput) return;
   const current = activeInput.value || '';
 
-  if (/^\d$/.test(key) || activeSpec.variables.includes(key) || activeSpec.extraKeys.includes(key)) appendToken(key);
+  if (/^\d$/.test(key) || activeSpec.variables.includes(key) || activeSpec.geometryLabels.includes(key) || activeSpec.extraKeys.includes(key)) appendToken(key);
   else if (key === 'backspace') setValue(current.slice(0, -1));
   else if (key === 'clear') setValue('');
   else if (key === 'sign') {
@@ -65,7 +68,8 @@ function keyAria(key) {
     backspace: '1文字消す', sign: '正負を切り替える', fraction: '分数線または割り算', decimal: '小数点',
     clear: '入力をクリア', done: '入力を確定', equals: 'イコール', plus: 'プラス', minus: 'マイナス',
     lparen: '左かっこ', rparen: '右かっこ', square: '2乗', root: '平方根', comma: 'カンマ',
-    colon: '比の記号', less: '小なり', greater: '大なり', 'less-equal': '以下', 'greater-equal': '以上'
+    colon: '比の記号', less: '小なり', greater: '大なり', 'less-equal': '以下', 'greater-equal': '以上',
+    angle: '角記号', triangle: '三角形記号', congruent: '合同記号', similar: '相似記号', parallel: '平行記号', perpendicular: '垂直記号', cube: '3乗'
   }[key] || key;
 }
 

@@ -17,8 +17,9 @@ let activeAIConsultationId = null;
 function mathInputAttrs(problemOrAnswer = '') {
   const spec = inferInputSpec(problemOrAnswer);
   const variables = spec.variables.join(',');
+  const geometryLabels = spec.geometryLabels.join(',');
   const extraKeys = spec.extraKeys.join(',');
-  return `data-math-profile="${spec.profile}" data-math-variables="${variables}" data-math-extra-keys="${extraKeys}"`;
+  return `data-math-profile="${spec.profile}" data-math-variables="${variables}" data-math-geometry-labels="${geometryLabels}" data-math-extra-keys="${extraKeys}"`;
 }
 
 function textOnly(html = '') {
