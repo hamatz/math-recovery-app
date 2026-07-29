@@ -1108,7 +1108,7 @@ export const templates = [
     id: 'quadratic-graph-feature-01', skillId: 'quadratic-function-basic', title: '放物線の開く向き', difficulty: 2,
     generate() {
       const a=pick([-4,-3,-2,-1,1,2,3,4]), answer=a>0?'上':'下';
-      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ のグラフは、上と下のどちらに開きますか。<br>${coordinateSvg({curve:{type:'quadratic',a},xMin:-5,xMax:5,yMin:-15,yMax:15})}<span class="small-note">「上」または「下」</span>`, answer, evaluate:input=>String(input).trim()===answer, invalidAnswers:[answer==='上'?'下':'上'], hints:['比例定数aの符号を見ます。'], explanation:[`$a=${a}$ は${a>0?'正':'負'}の数`,`したがって${answer}に開く`,`答えは ${answer}`], commonMistake:'aの絶対値は開き方の細さ、符号は開く向きを表す。' };
+      return { prompt:`関数 $y=${a===1?'':a===-1?'-':a}x^2$ のグラフは、上と下のどちらに開きますか。<br>${coordinateSvg({curve:{type:'quadratic',a},xMin:-5,xMax:5,yMin:-15,yMax:15})}`, answer, choices:[{id:'上',label:'上に開く'},{id:'下',label:'下に開く'}], evaluate:input=>String(input).trim()===answer, invalidAnswers:[answer==='上'?'下':'上'], hints:['比例定数aの符号を見ます。'], explanation:[`$a=${a}$ は${a>0?'正':'負'}の数`,`したがって${answer}に開く`,`答えは ${answer}`], commonMistake:'aの絶対値は開き方の細さ、符号は開く向きを表す。' };
     }
   },
   {

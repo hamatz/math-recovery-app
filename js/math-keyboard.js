@@ -1,5 +1,8 @@
 import { INPUT_PROFILES, expandProfileRows } from './math-input-profiles.js';
 import { normalizeMathInput, displayMathInput } from './math-input-parser.js';
+import { getInputWidget } from './input-widgets/registry.js';
+import './input-widgets/keyboard.js';
+import './input-widgets/coordinate.js';
 
 const LABELS = {
   backspace: '⌫', sign: '±', fraction: '/', decimal: '.', clear: 'クリア', done: 'OK',
@@ -17,6 +20,7 @@ const VALUES = {
 let activeInput = null;
 let activeSpec = { profile: 'integer', variables: [], geometryLabels: [], extraKeys: [] };
 let sheet = null;
+let activeWidget = null;
 
 function specFor(input) {
   const profile = input?.dataset.mathProfile || 'integer';
@@ -36,31 +40,36 @@ function setValue(value) {
   emitInput();
 }
 
-function appendToken(token) {
-  if (!activeInput) return;
-  const current = activeInput.value || '';
-  if (token === '^2' && (!current || current.endsWith('^2'))) return;
-  setValue(current + token);
+function tokenForKey(key) {
+  if (/^\d$/.test(key) || activeSpec.variables.includes(key) || activeSpec.geometryLabels.includes(key) || activeSpec.extraKeys.includes(key)) return key;
+  if (key === 'decimal') return '.';
+  if (key === 'fraction') return '/';
+  return VALUES[key] || '';
 }
 
 function applyKey(key) {
   if (!activeInput) return;
-  const current = activeInput.value || '';
-
-  if (/^\d$/.test(key) || activeSpec.variables.includes(key) || activeSpec.geometryLabels.includes(key) || activeSpec.extraKeys.includes(key)) appendToken(key);
-  else if (key === 'backspace') setValue(current.slice(0, -1));
-  else if (key === 'clear') setValue('');
-  else if (key === 'sign') {
-    if (!current) setValue('-');
-    else setValue(current.startsWith('-') ? current.slice(1) : `-${current}`);
-  } else if (key === 'decimal') appendToken('.');
-  else if (key === 'fraction') appendToken('/');
-  else if (VALUES[key]) appendToken(VALUES[key]);
-  else if (key === 'done') {
+  if (key === 'done') {
+    if (activeWidget?.isComplete && !activeWidget.isComplete(activeInput.value)) {
+      activeInput.setCustomValidity('x座標とy座標の両方を入力してください。');
+      activeInput.reportValidity();
+      return;
+    }
+    activeInput.setCustomValidity('');
     const target = activeInput;
     closeMathKeyboard();
     if (target.dataset.mathSubmit === 'true') target.closest('form')?.requestSubmit();
+    return;
   }
+
+  const next = activeWidget.apply({
+    key,
+    current: activeInput.value || '',
+    token: tokenForKey(key),
+    spec: activeSpec
+  });
+  setValue(next);
+  activeInput.setCustomValidity('');
 }
 
 function keyAria(key) {
@@ -107,7 +116,7 @@ function ensureSheet() {
 
 function updatePreview() {
   const preview = sheet?.querySelector('#math-keyboard-value');
-  if (preview) preview.textContent = displayMathInput(activeInput?.value) || '0';
+  if (preview) preview.textContent = activeWidget?.display(activeInput?.value || '', displayMathInput) || displayMathInput(activeInput?.value) || '0';
 }
 
 export function openMathKeyboard(input) {
@@ -116,6 +125,7 @@ export function openMathKeyboard(input) {
   activeInput?.classList.remove('math-input-active');
   activeInput = input;
   activeSpec = specFor(input);
+  activeWidget = getInputWidget(activeSpec.profile === 'coordinate' ? 'coordinate' : 'keyboard');
   activeInput.classList.add('math-input-active');
   renderKeys();
   sheet.hidden = false;
@@ -129,6 +139,7 @@ export function closeMathKeyboard() {
   if (!sheet) return;
   activeInput?.classList.remove('math-input-active');
   activeInput = null;
+  activeWidget = null;
   sheet.hidden = true;
   document.body.classList.remove('math-keyboard-open');
   delete document.body.dataset.mathKeyboardProfile;

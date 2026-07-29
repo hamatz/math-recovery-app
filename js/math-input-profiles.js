@@ -13,7 +13,7 @@ export const INPUT_PROFILES = {
   },
   coordinate: {
     label: '座標を入力', columns: 4,
-    rows: [['7','8','9','backspace'],['4','5','6','sign'],['1','2','3','comma'],['0','decimal','lparen','rparen'],['clear','done']]
+    rows: [['7','8','9','backspace'],['4','5','6','sign'],['1','2','3','comma'],['0','decimal','clear','done']]
   },
   ratio: {
     label: '比を入力', columns: 4,
@@ -21,7 +21,7 @@ export const INPUT_PROFILES = {
   },
   'linear-expression': {
     label: '文字式を入力', columns: 5,
-    rows: [['7','8','9','$variables','backspace'],['4','5','6','plus','minus'],['1','2','3','equals','fraction'],['0','decimal','lparen','rparen','sign'],['clear','done']]
+    rows: [['7','8','9','$variables','backspace'],['4','5','6','plus','minus'],['1','2','3','equals','fraction'],['0','decimal','lparen','rparen','sign'],['comma','clear','done']]
   },
   'quadratic-expression': {
     label: '二次式を入力', columns: 5,
@@ -89,6 +89,7 @@ export function inferInputSpec(problemOrAnswer = '') {
     else if (isTriangleAnswer) profile = 'geometry-triangle';
     else if (isSegmentAnswer) profile = 'geometry-segment';
     else if (/[<>]=?/.test(answer)) profile = 'inequality';
+    else if (/[√]/.test(rawAnswer)) profile = 'expression';
     else if (/[a-z]/.test(answer) && /\^2/.test(answer)) profile = /(^|,)y=/.test(answer) ? 'function' : 'quadratic-expression';
     else if (/[a-z]/.test(answer)) profile = /(^|,)y=/.test(answer) ? 'function' : 'linear-expression';
     else if (answer.includes(',') || /^\([^)]*,[^)]*\)$/.test(answer)) profile = 'coordinate';
