@@ -22,8 +22,29 @@ function normalizeNumber(value, allowSlash = false) {
   return `${negative && next ? '-' : ''}${next}`;
 }
 
+
+function normalizeGeometryInput(value, spec) {
+  const labels = new Set((spec?.geometryLabels || []).map(label => String(label).toUpperCase()));
+  let next = String(value ?? '')
+    .normalize('NFKC')
+    .toUpperCase()
+    .replace(/[\s　]+/g, '')
+    .replace(/[−ー－–—]/g, '-')
+    .replace(/[：]/g, ':')
+    .replace(/[＝]/g, '=')
+    .replace(/[／]/g, '/')
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
+    .replace(/[≒～~]/g, '∽');
+  next = [...next].filter(char => {
+    if (/[0-9A-Z.+\-\/=(),:^]/.test(char)) return !/[A-Z]/.test(char) || labels.size === 0 || labels.has(char);
+    return ['∠','△','≡','∽','∥','⊥'].includes(char);
+  }).join('');
+  return next.replace(/={3,}/g, '=').replace(/:{2,}/g, ':').replace(/\^{2,}/g, '^');
+}
 export function normalizeMathInput(value, spec) {
   const profile = spec?.profile || 'integer';
+  if (profile.startsWith('geometry-')) return normalizeGeometryInput(value, spec);
   if (profile === 'integer') return normalizeNumber(value, false).replace(/\./g, '');
   if (profile === 'decimal') return normalizeNumber(value, false);
   if (profile === 'fraction') return normalizeNumber(value, true);
@@ -39,5 +60,5 @@ export function normalizeMathInput(value, spec) {
 }
 
 export function displayMathInput(value) {
-  return String(value || '').replace(/\^2/g, '²').replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/-/g, '−');
+  return String(value || '').replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/-/g, '−');
 }

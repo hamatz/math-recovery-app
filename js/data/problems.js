@@ -1,4 +1,4 @@
-import { equivalentNumber, equivalentExpression, equivalentEquation, equivalentFunction, equivalentCoordinate, equivalentUnorderedPair, equivalentInequality } from '../math-answer-engine.js';
+import { equivalentNumber, equivalentExpression, equivalentEquation, equivalentFunction, equivalentCoordinate, equivalentUnorderedPair, equivalentInequality, equivalentGeometryAnswer } from '../math-answer-engine.js';
 
 const int = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const pick = values => values[int(0, values.length - 1)];
@@ -103,7 +103,10 @@ const coordinateEvaluator = (x, y) => input => equivalentCoordinate(input, x, y)
 
 const textEvaluator = (...accepted) => input => {
   const value = String(input).trim().replace(/\s+/g, '').replace(/[，、]/g, ',');
-  return accepted.map(item => String(item).replace(/\s+/g, '').replace(/[，、]/g, ',')).includes(value);
+  return accepted.some(item => {
+    const expected = String(item).replace(/\s+/g, '').replace(/[，、]/g, ',');
+    return value === expected || equivalentGeometryAnswer(value, expected);
+  });
 };
 
 const geometrySvg = ({ points, segments = [], rays = [], arcs = [], marks = [], parallels = [], rightAngles = [], circles = [], labels = true, viewBox = [0, 0, 520, 340] }) => {

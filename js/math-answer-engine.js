@@ -249,3 +249,99 @@ export function gradeMathAnswer(actual, expected, profile = 'expression') {
   if (normalizeSymbols(expected).includes('=')) return equivalentEquation(actual, expected);
   return equivalentExpression(actual, expected);
 }
+
+// ---- Geometry answer semantics -------------------------------------------------
+const normalizeGeometry = value => String(value ?? '')
+  .normalize('NFKC')
+  .trim()
+  .toUpperCase()
+  .replace(/[\s　]+/g, '')
+  .replace(/[角]/g, '∠')
+  .replace(/[三角形]/g, '△')
+  .replace(/[＝]/g, '=')
+  .replace(/[：]/g, ':')
+  .replace(/[｜|]/g, '∥')
+  .replace(/[≒～~]/g, '∽');
+
+const normalizeSegment = value => {
+  const text = normalizeGeometry(value).replace(/^線分/, '');
+  const match = text.match(/^([A-Z])([A-Z])$/);
+  return match ? [match[1], match[2]].sort().join('') : null;
+};
+
+const normalizeAngle = value => {
+  const text = normalizeGeometry(value).replace(/^∠?/, '');
+  const match = text.match(/^([A-Z])([A-Z])([A-Z])$/);
+  if (!match) return null;
+  const [, left, vertex, right] = match;
+  return `${[left, right].sort().join('')}:${vertex}`;
+};
+
+const parseGeometryAtom = value => {
+  const text = normalizeGeometry(value);
+  if (/^∠?[A-Z]{3}$/.test(text)) return { type: 'angle', value: normalizeAngle(text) };
+  if (/^△?[A-Z]{3}$/.test(text)) return { type: 'triangle', value: text.replace(/^△/, '') };
+  if (/^[A-Z]{2}$/.test(text)) return { type: 'segment', value: normalizeSegment(text) };
+  return { type: 'literal', value: text };
+};
+
+export function equivalentSegment(actual, expected) {
+  const a = normalizeSegment(actual);
+  const e = normalizeSegment(expected);
+  return Boolean(a && e && a === e);
+}
+
+export function equivalentAngle(actual, expected) {
+  const a = normalizeAngle(actual);
+  const e = normalizeAngle(expected);
+  return Boolean(a && e && a === e);
+}
+
+export function equivalentTriangle(actual, expected) {
+  const a = normalizeGeometry(actual).replace(/^△/, '');
+  const e = normalizeGeometry(expected).replace(/^△/, '');
+  return /^[A-Z]{3}$/.test(a) && /^[A-Z]{3}$/.test(e) && a === e;
+}
+
+export function equivalentGeometryRelation(actual, expected) {
+  const operatorPattern = /(≡|∽|∥|⊥|=)/;
+  const split = value => {
+    const text = normalizeGeometry(value);
+    const match = text.match(operatorPattern);
+    if (!match) return null;
+    const index = match.index;
+    return [text.slice(0, index), match[1], text.slice(index + match[1].length)];
+  };
+  const a = split(actual), e = split(expected);
+  if (!a || !e || a[1] !== e[1]) return false;
+  const [aLeft, op, aRight] = a;
+  const [eLeft, , eRight] = e;
+
+  if (op === '≡' || op === '∽') {
+    // 合同・相似の頂点順は意味を持つ。左右全体の交換だけ許容する。
+    const cleanTriangle = value => normalizeGeometry(value).replace(/^△/, '');
+    const direct = cleanTriangle(aLeft) === cleanTriangle(eLeft) && cleanTriangle(aRight) === cleanTriangle(eRight);
+    const swapped = cleanTriangle(aLeft) === cleanTriangle(eRight) && cleanTriangle(aRight) === cleanTriangle(eLeft);
+    return direct || swapped;
+  }
+
+  const atomEqual = (left, right) => {
+    const l = parseGeometryAtom(left), r = parseGeometryAtom(right);
+    return l.type === r.type && l.value === r.value;
+  };
+  // 等号・平行・垂直は左右交換を許容。辺の向きも atom 側で吸収する。
+  return (atomEqual(aLeft, eLeft) && atomEqual(aRight, eRight)) ||
+    (atomEqual(aLeft, eRight) && atomEqual(aRight, eLeft));
+}
+
+export function equivalentGeometryAnswer(actual, expected) {
+  const a = normalizeGeometry(actual);
+  const e = normalizeGeometry(expected);
+  if (!a || !e) return false;
+  if (a === e) return true;
+  if (/(≡|∽|∥|⊥|=)/.test(a) || /(≡|∽|∥|⊥|=)/.test(e)) return equivalentGeometryRelation(a, e);
+  if (/^∠?[A-Z]{3}$/.test(e)) return equivalentAngle(a, e);
+  if (/^△?[A-Z]{3}$/.test(e)) return equivalentTriangle(a, e);
+  if (/^[A-Z]{2}$/.test(e)) return equivalentSegment(a, e);
+  return false;
+}
