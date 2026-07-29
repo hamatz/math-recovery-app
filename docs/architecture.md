@@ -1,0 +1,29 @@
+# Math Learning Platform Architecture
+
+## 目的
+
+このプロジェクトは、特定学年の問題集ではなく、ブラウザで数学教材を安全に実行する基盤として育てる。
+当面の最優先事項は「正答を理解していても、入力手段がなく回答できない問題」をゼロにすること。
+
+## レイヤー
+
+1. Learning App — 画面、学習フロー、履歴
+2. Learning Services — 復習、習熟度、AI相談・フィードバック
+3. Math Platform — Input Widgets、Evaluator、Parser、Renderer、Generator
+4. Content Packs — 問題、スキル、単元構成
+
+## Input Widget
+
+入力はキーボードの種類ではなく、回答構造を扱うWidgetとして定義する。
+Widgetは共通キーボードから値編集規則を分離し、次の責務を持つ。
+
+- キー操作から次の値を生成する
+- 学習者向け表示を作る
+- 構造が完成しているか判定する
+
+最初の専用Widgetは `coordinate`。x座標とy座標を別成分として扱うため、両方を独立して負数にできる。
+
+## Input Reachability Gate
+
+全問題テンプレートをランダム生成し、推論された入力Profileのキーだけで正答文字列を構成可能か検査する。
+新しい問題や入力方式は、この検査を通らなければ配布しない。

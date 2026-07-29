@@ -1,5 +1,13 @@
 # Math Steps
 
+## v3.7 — Input Widget Foundation
+
+入力不能問題を最優先で解消するため、Math KeyboardをInput Widget基盤へ移行しました。座標はx成分とy成分を独立して編集し、`(-3,-4)` のように両方が負の座標も入力できます。
+
+また、全171テンプレートをランダム生成し、推論された入力Profileのキーだけで正答を構成できるか検査する **Input Reachability Gate** を追加しました。この検査で見つかった連立方程式のカンマ、平方根記号、選択式にすべき日本語回答も修正しています。
+
+詳細は `docs/architecture.md` と `docs/decisions/0001-input-widgets.md` を参照してください。
+
 ## v3.6 — Geometry Input Language
 
 図形問題向けの入力プロファイルと採点規則を追加しました。問題文と正答から図に登場する頂点ラベルを抽出し、A〜Fなど必要な文字だけを数学キーボードへ表示します。
