@@ -13,7 +13,7 @@ export const INPUT_PROFILES = {
   },
   coordinate: {
     label: '座標を入力', columns: 4,
-    rows: [['7','8','9','backspace'],['4','5','6','sign'],['1','2','3','comma'],['0','decimal','clear','done']]
+    rows: [['7','8','9','backspace'],['4','5','6','minus'],['1','2','3','comma'],['0','decimal','clear','done']]
   },
   ratio: {
     label: '比を入力', columns: 4,
