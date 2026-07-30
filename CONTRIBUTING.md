@@ -61,7 +61,7 @@ python3 -m http.server 8000
 
 ### 問題・解説を修正する
 
-既存問題バンクは現在 `js/data/problems.js` にあり、Content Catalog経由で公開されます。新しいコードからは `js/content/index.js` を利用してください。
+教材本体は `js/content/packs/junior-high-core/` に分割されています。問題テンプレートは段階別の `templates/bridge.js`、`calculation.js`、`functions.js`、`geometry.js` に追加してください。`js/data/problems.js` は互換ファサードのため、新しい問題を直接書かないでください。利用側は `js/content/index.js` をimportします。
 
 確認事項:
 

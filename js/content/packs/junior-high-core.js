@@ -1,4 +1,4 @@
-import { roadmapStages, skills, templates as legacyTemplates } from '../../data/problems.js';
+import { roadmapStages, skills, templates as legacyTemplates } from './junior-high-core/index.js';
 
 export const manifest = Object.freeze({
   id: 'junior-high-core',
