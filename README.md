@@ -103,7 +103,7 @@ docs/
 scripts/
 ```
 
-アプリケーションから教材へは `js/content/index.js` を通してアクセスします。既存問題バンクは互換性のため `js/data/problems.js` に残っています。新しいPackやPluginを追加するときは `CONTRIBUTING.md` を参照してください。
+アプリケーションから教材へは `js/content/index.js` を通してアクセスします。v4.1では旧モノリスを `js/content/packs/junior-high-core/` 配下へ物理分割しました。`js/data/problems.js` は旧importを壊さないための薄い互換ファサードだけです。新しい教材コードはContent Pack側へ追加してください。
 
 ## 教材整合性チェック
 

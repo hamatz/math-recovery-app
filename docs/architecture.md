@@ -56,4 +56,25 @@ Application
        -> Renderer Registry
 ```
 
-アプリケーションは旧 `data/problems.js` を直接importしない。旧問題バンクは `junior-high-core` パック内部の互換実装であり、外部公開面は `content/index.js` に限定する。
+アプリケーションは `data/problems.js` を直接importしない。v4.1以降、教材本体は `content/packs/junior-high-core/` にあり、`data/problems.js` は旧import向けの互換ファサードに限定する。外部公開面は `content/index.js` とする。
+
+## v4.1 junior-high-core physical layout
+
+```text
+js/content/packs/junior-high-core/
+├── index.js
+├── roadmap.js
+├── skills.js
+├── selectors.js
+├── validation.js
+├── shared/
+│   └── math.js
+└── templates/
+    ├── index.js
+    ├── bridge.js
+    ├── calculation.js
+    ├── functions.js
+    └── geometry.js
+```
+
+テンプレートは学習段階ごとに分割する。共通ロジックを個別テンプレートへ複製せず、`shared/` へ置く。`js/data/problems.js` へ新規定義を追加しない。
