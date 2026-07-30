@@ -1,4 +1,5 @@
-import { skills, templates, getSkill } from './data/problems.js';
+import { generateProblem } from './platform/problem-runtime.js';
+import { skills, templates, getSkill } from './content/index.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -50,7 +51,7 @@ export function chooseSession(state, count = 3) {
     selected.push(candidate);
   }
 
-  return selected.slice(0, count).map(template => ({ template, problem: template.generate() }));
+  return selected.slice(0, count).map(template => ({ template, problem: generateProblem(template) }));
 }
 
 export function recordAttempt(state, payload) {

@@ -1,9 +1,13 @@
 import { loadState, saveState, clearState, exportState, importState } from './storage.js';
-import { roadmapStages, skills, templates, getSkill } from './data/problems.js';
+import { roadmapStages, skills, templates, getSkill } from './content/index.js';
 import { chooseSession, recordAttempt, finishSession, masteryFor, isUnlocked, stats } from './engine.js';
 import { initMathKeyboard, openMathKeyboard, closeMathKeyboard } from './math-keyboard.js';
 import { inferInputSpec } from './math-input-profiles.js';
 import { openAIStudyAssist, closeAIStudyAssist } from './ai-study-assist.js';
+import { platformSnapshot, problemPreview } from './platform/developer-tools.js';
+import { generateProblem } from './platform/problem-runtime.js';
+import { evaluateProblem } from './evaluators/registry.js';
+import { renderProblem } from './renderers/registry.js';
 
 const app = document.querySelector('#app');
 const menu = document.querySelector('#menu');
@@ -229,7 +233,7 @@ function diagnosticItems() {
     }
     const candidates = [...bySkill.values()].sort(() => Math.random() - 0.5);
     while (candidates.length < 3 && source.length) candidates.push(source[Math.floor(Math.random() * source.length)]);
-    items.push(...candidates.slice(0, 3).map(template => ({ template, problem: template.generate(), areaId: area.id })));
+    items.push(...candidates.slice(0, 3).map(template => ({ template, problem: generateProblem(template), areaId: area.id })));
   }
   return items;
 }
@@ -281,7 +285,7 @@ function submitDiagnosticAnswer(event) {
     document.querySelector('#diagnostic-feedback').innerHTML = '<div class="feedback incorrect"><strong>選択肢を選んでください。</strong></div>';
     return;
   }
-  session.answers.push({ input, correct: item.problem.evaluate(input), templateId: item.template.id, skillId: item.template.skillId, areaId: item.areaId, title: item.template.title });
+  session.answers.push({ input, correct: evaluateProblem(item.problem, input), templateId: item.template.id, skillId: item.template.skillId, areaId: item.areaId, title: item.template.title });
   session.index += 1;
   renderDiagnostic();
 }
@@ -434,7 +438,7 @@ function finishExamSet(event) {
   event.preventDefault();
   const fd=new FormData(event.currentTarget);
   const {definition,generated,startedAt}=activeExamSet;
-  const answers=generated.questions.map(q=>{const input=String(fd.get(q.id)||'').trim();return {id:q.id,label:q.label,prompt:q.prompt,input,answer:q.answer,correct:q.evaluate(input)};});
+  const answers=generated.questions.map(q=>{const input=String(fd.get(q.id)||'').trim();return {id:q.id,label:q.label,prompt:q.prompt,input,answer:q.answer,correct:evaluateProblem(q, input)};});
   const result={id:crypto.randomUUID?.()||String(Date.now()),setId:definition.id,title:definition.title,at:new Date().toISOString(),startedAt,correct:answers.filter(a=>a.correct).length,total:answers.length,answers};
   state.examSets ||= []; state.examSets.push(result); saveState(state);
   app.innerHTML=`<section class="hero"><p class="eyebrow">Set result</p><h1>大問の中で、取れた小問を確認。</h1><p class="lead">完答できなくても、前半の小問を確実に取ることが入試得点につながります。</p></section><section class="card exam-result-summary"><span>${esc(definition.title)}</span><strong>${num(result.correct)} / ${num(result.total)}</strong></section><section class="card exam-result-list">${answers.map(a=>`<article class="${a.correct?'correct':'incorrect'}"><div><strong>${esc(a.label)} ${esc(a.prompt)}</strong><span>${a.correct?'正解':'要確認'}</span></div>${a.correct?'':`<p>正答：${esc(a.answer)}　あなたの答え：${esc(a.input||'未回答')}</p>`}</article>`).join('')}</section><section class="card explanation-card"><span class="pill">解き方の流れ</span><p>${esc(generated.explanation)}</p></section><div class="button-row"><button id="exam-retry" class="primary-button" type="button">数字を変えて再挑戦</button><button id="exam-list" class="secondary-button" type="button">大問一覧へ</button></div>`;
@@ -585,7 +589,7 @@ function makeItemsFromTemplates(source, count = 3) {
   const chosen = [];
   while (chosen.length < count && shuffled.length) chosen.push(shuffled.shift());
   while (chosen.length < count && source.length) chosen.push(source[Math.floor(Math.random() * source.length)]);
-  return chosen.map(template => ({ template, problem: template.generate() }));
+  return chosen.map(template => ({ template, problem: generateProblem(template) }));
 }
 
 function reviewItems(unit) {
@@ -671,7 +675,7 @@ function checkAnswer(event, item) {
     document.querySelector('#feedback').innerHTML = '<div class="feedback incorrect"><strong>選択肢を選んでください。</strong></div>';
     return;
   }
-  const correct = item.problem.evaluate(input);
+  const correct = evaluateProblem(item.problem, input);
   item.attemptCount += 1;
   const attempt = recordAttempt(state, {
     templateId: item.template.id, skillId: item.template.skillId, input,
@@ -982,6 +986,34 @@ function renderHistory() {
   app.innerHTML = `<section class="hero"><p class="eyebrow">Study record</p><h1>できなかった記録も、次の出題に使います。</h1><p class="lead">間違いもAIへの相談も、戻る場所を見つけるための情報です。</p></section><section class="card"><div class="section-head"><h2>最近の回答</h2><span class="small-note">最新${num(50, 'light')}件</span></div>${rows.length ? `<div class="history-list">${rows.map(row => `<div class="history-row"><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><span>${esc(getSkill(row.skillId)?.title || row.skillId)}</span><span class="result-mark ${row.correct ? 'ok' : 'ng'}">${row.correct ? (row.hintsUsed === 0 && !row.explanationViewed ? '自力正解' : '正解') : '不正解'}</span></div>`).join('')}</div>` : '<div class="empty">まだ学習記録はありません。</div>'}</section><section class="card ai-history-card"><div class="section-head"><h2>AIへの相談</h2><span class="small-note">最新${num(20, 'light')}件</span></div>${consultations.length ? `<div class="ai-history-list">${consultations.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(row.skillTitle || getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.requestLabel)}・${esc(row.providerLabel || 'チャットAI')}</p><span class="result-mark ${row.outcome === 'understood' ? 'ok' : row.outcome === 'still_difficult' ? 'ng' : ''}">${row.outcome === 'understood' ? '理解できた' : row.outcome === 'still_difficult' ? 'まだ難しい' : '結果未入力'}</span></article>`).join('')}</div>` : '<div class="empty">AIへの相談記録はまだありません。</div>'}</section><section class="card ai-insight-card"><div class="section-head"><h2>AIから戻した学習の見立て</h2><span class="small-note">復習候補として利用</span></div>${aiInsights.length ? `<div class="ai-insight-list">${aiInsights.map(row => `<article><div><span class="history-date">${new Date(row.at).toLocaleDateString('ja-JP')}</span><strong>${esc(getSkill(row.skillId)?.title || row.skillId)}</strong></div><p>${esc(row.summary)}</p><div class="ai-insight-tags">${row.difficultySkillIds.map(id => `<span>${esc(getSkill(id)?.title || id)}</span>`).join('')}</div></article>`).join('')}</div>` : '<div class="empty">取り込んだ見立てはまだありません。</div>'}</section>`;
 }
 
+
+function renderDeveloper() {
+  const snapshot = platformSnapshot();
+  const selectedId = sessionStorage.getItem('developerPreviewTemplate') || templates[0]?.id;
+  const preview = problemPreview(selectedId);
+  const status = snapshot.uncoveredProfiles.length ? '要確認' : '正常';
+  app.innerHTML = `
+    <section class="hero"><p class="eyebrow">Developer mode</p><h1>数学学習基盤の現在地。</h1><p class="lead">プラグイン登録、問題契約、入力可能性に加え、生成問題を共通Runtime経由で確認できます。</p></section>
+    <section class="card developer-summary">
+      <div class="section-head"><h2>Platform Manifest</h2><span class="pill ${snapshot.uncoveredProfiles.length ? 'warning' : 'success'}">${status}</span></div>
+      <div class="developer-metrics"><div><span>Platform</span><strong>${esc(snapshot.manifest.id)}</strong></div><div><span>Version</span><strong>${esc(snapshot.manifest.version)}</strong></div><div><span>Plugin API</span><strong>v${esc(snapshot.manifest.apiVersion)}</strong></div><div><span>Problem contract</span><strong>v${esc(snapshot.problemContractVersion)}</strong></div></div>
+      <p class="small-note">入力プロファイル未被覆：${snapshot.uncoveredProfiles.length ? snapshot.uncoveredProfiles.map(esc).join('、') : 'なし'}</p>
+    </section>
+    <section class="card"><div class="section-head"><h2>Problem Preview</h2><span class="small-note">共通Runtimeで再生成</span></div>
+      <div class="developer-preview-controls"><label>問題テンプレート<select id="developer-template-select">${templates.map(template => `<option value="${esc(template.id)}" ${template.id === preview?.template.id ? 'selected' : ''}>${esc(template.title || template.id)} — ${esc(template.id)}</option>`).join('')}</select></label><button id="developer-regenerate" class="secondary-button" type="button">別の問題を生成</button></div>
+      ${preview ? `<article class="developer-problem-preview"><div class="question-text">${renderProblem(preview.problem)}</div><dl><div><dt>正答</dt><dd><code>${esc(String(preview.problem.answer))}</code></dd></div><div><dt>Widget</dt><dd><code>${esc(preview.problem.inputWidgetId)}</code></dd></div><div><dt>Evaluator</dt><dd><code>${esc(preview.problem.evaluatorId)}</code></dd></div><div><dt>Renderer</dt><dd><code>${esc(preview.problem.rendererId)}</code></dd></div><div><dt>Input profile</dt><dd><code>${esc(preview.problem.inputSpec.profile)}</code></dd></div></dl><p class="small-note">正答自己判定：${evaluateProblem(preview.problem, String(preview.problem.answer)) ? '通過' : '失敗'}</p></article>` : '<div class="empty">プレビュー可能な問題がありません。</div>'}
+    </section>
+    <section class="card"><div class="section-head"><h2>Problem Contract</h2><span class="pill ${snapshot.contractAudit.errors.length ? 'warning' : 'success'}">${snapshot.contractAudit.errors.length ? '要確認' : '正常'}</span></div><div class="developer-metrics"><div><span>Templates</span><strong>${num(snapshot.contractAudit.templateCount, 'light')}</strong></div><div><span>Generated</span><strong>${num(snapshot.contractAudit.generatedCount, 'light')}</strong></div><div><span>Errors</span><strong>${num(snapshot.contractAudit.errors.length, 'light')}</strong></div><div><span>Input profiles</span><strong>${num(snapshot.profileCount, 'light')}</strong></div></div>${snapshot.contractAudit.errors.length ? `<div class="empty">${snapshot.contractAudit.errors.slice(0,5).map(esc).join('<br>')}</div>` : '<p class="small-note">すべての問題が共通Runtimeを通り、Widget・Evaluator・Rendererが解決されています。</p>'}</section>
+    <section class="card"><div class="section-head"><h2>Plugin Registries</h2><span class="small-note">実行部品</span></div><div class="plugin-columns"><div><h3>Input Widgets</h3><div class="plugin-list">${snapshot.widgets.map(widget => `<article><strong>${esc(widget.label)}</strong><code>${esc(widget.id)}</code><p>${widget.profiles.map(profile => `<span>${esc(profile)}</span>`).join('')}</p></article>`).join('')}</div></div><div><h3>Generators</h3><div class="plugin-list">${snapshot.generators.map(plugin => `<article><strong>${esc(plugin.label)}</strong><code>${esc(plugin.id)}</code></article>`).join('')}</div><h3>Evaluators</h3><div class="plugin-list">${snapshot.evaluators.map(plugin => `<article><strong>${esc(plugin.label)}</strong><code>${esc(plugin.id)}</code></article>`).join('')}</div><h3>Renderers</h3><div class="plugin-list">${snapshot.renderers.map(plugin => `<article><strong>${esc(plugin.label)}</strong><code>${esc(plugin.id)}</code></article>`).join('')}</div></div></div></section>
+    <section class="card"><div class="section-head"><h2>Content Packs</h2><span class="small-note">${num(snapshot.contentPacks.length, 'light')}件</span></div><div class="plugin-list">${snapshot.contentPacks.map(pack => `<article><strong>${esc(pack.label)}</strong><code>${esc(pack.id)} @ ${esc(pack.version)}</code><p>${pack.grades.map(grade => `<span>${esc(grade)}</span>`).join('')}</p><p class="small-note">${num(pack.templateCount || 0, 'light')} templates · ${esc(pack.entry || '')}</p></article>`).join('')}</div></section>
+    <section class="card"><div class="section-head"><h2>Capabilities</h2><span class="small-note">宣言済み機能</span></div><div class="ai-insight-tags">${snapshot.manifest.capabilities.map(capability => `<span>${esc(capability)}</span>`).join('')}</div></section>`;
+  const select = document.querySelector('#developer-template-select');
+  const regenerate = document.querySelector('#developer-regenerate');
+  select?.addEventListener('change', () => { sessionStorage.setItem('developerPreviewTemplate', select.value); renderDeveloper(); });
+  regenerate?.addEventListener('click', renderDeveloper);
+  typeset();
+}
+
 function route() {
   closeMenu();
   const path = location.hash.replace(/^#/, '') || '/home';
@@ -1005,6 +1037,7 @@ function route() {
   else if (path === '/skills') renderSkills();
   else if (path === '/history') renderHistory();
   else if (path === '/settings') renderSettings();
+  else if (path === '/developer') renderDeveloper();
   else renderHome();
   app.focus({ preventScroll: true });
 }

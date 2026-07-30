@@ -1,0 +1,40 @@
+name: 改善提案
+description: 学習体験、Plugin、Content Packなどの改善を提案します
+title: "[Proposal] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: learner_problem
+    attributes:
+      label: 解決したい学習者の困りごと
+      description: 機能名より先に、現在どこで困るのかを書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案内容
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 主な領域
+      options:
+        - Input Widget
+        - Generator
+        - Evaluator
+        - Renderer
+        - Content Pack
+        - AI Study Assist
+        - 学習フロー
+        - Developer Mode
+        - ドキュメント
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 既存機能・互換性への影響
+      description: 分かる範囲で記載してください。

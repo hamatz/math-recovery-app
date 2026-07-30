@@ -1,6 +1,6 @@
 import { INPUT_PROFILES, expandProfileRows } from './math-input-profiles.js';
 import { normalizeMathInput, displayMathInput } from './math-input-parser.js';
-import { getInputWidget } from './input-widgets/registry.js';
+import { getInputWidgetForProfile } from './input-widgets/registry.js';
 import './input-widgets/keyboard.js';
 import './input-widgets/coordinate.js';
 
@@ -125,7 +125,7 @@ export function openMathKeyboard(input) {
   activeInput?.classList.remove('math-input-active');
   activeInput = input;
   activeSpec = specFor(input);
-  activeWidget = getInputWidget(activeSpec.profile === 'coordinate' ? 'coordinate' : 'keyboard');
+  activeWidget = getInputWidgetForProfile(activeSpec.profile);
   activeInput.classList.add('math-input-active');
   renderKeys();
   sheet.hidden = false;
