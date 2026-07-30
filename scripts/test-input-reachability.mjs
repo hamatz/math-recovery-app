@@ -1,4 +1,4 @@
-import { templates } from '../js/data/problems.js';
+import { templates } from '../js/content/index.js';
 import { inferInputSpec, expandProfileRows } from '../js/math-input-profiles.js';
 
 const tokenChars = {

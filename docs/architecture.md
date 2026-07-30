@@ -27,3 +27,33 @@ Widgetは共通キーボードから値編集規則を分離し、次の責務�
 
 全問題テンプレートをランダム生成し、推論された入力Profileのキーだけで正答文字列を構成可能か検査する。
 新しい問題や入力方式は、この検査を通らなければ配布しない。
+
+
+## Plugin Foundation v3.8
+
+- `js/platform/plugin-registry.js`: 共通登録・検証・重複防止
+- `js/platform/manifest.js`: Platform版とPlugin API版の宣言
+- `js/input-widgets/registry.js`: profileからWidgetを解決
+- `#/developer`: 登録状況と未被覆profileの確認
+
+入力キーボードは個別Widget名を知らず、profileだけを渡す。今後Evaluator、Renderer、Generatorも同じ登録方式へ段階的に移行する。
+
+
+## v3.9 Problem Runtime
+
+すべての問題生成を `generateProblem()` に統一し、Problem Contract、Input Spec、Input Widgetを一か所で解決する。Content Pack Manifestはv4.0での物理分割に向けた互換層として扱う。
+
+## v4.0 module boundaries
+
+```text
+Application
+  -> Content Catalog
+       -> Content Pack modules
+  -> Problem Runtime
+       -> Input Widget Registry
+       -> Generator Registry
+       -> Evaluator Registry
+       -> Renderer Registry
+```
+
+アプリケーションは旧 `data/problems.js` を直接importしない。旧問題バンクは `junior-high-core` パック内部の互換実装であり、外部公開面は `content/index.js` に限定する。

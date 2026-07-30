@@ -1,0 +1,17 @@
+{
+  "name": "math-steps",
+  "version": "4.0.1",
+  "private": true,
+  "type": "module",
+  "description": "A browser-based mathematics learning platform.",
+  "scripts": {
+    "test": "npm run test:foundation && npm run test:runtime && npm run test:input && npm run test:content",
+    "test:foundation": "node scripts/test-v4-foundation.mjs && node scripts/test-plugin-foundation.mjs && node scripts/test-runtime-registries.mjs",
+    "test:runtime": "node scripts/test-problem-runtime.mjs",
+    "test:input": "node scripts/test-input-reachability.mjs && node scripts/test-coordinate-widget.mjs && node scripts/test-geometry-input.mjs",
+    "test:content": "node scripts/validate-problems.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

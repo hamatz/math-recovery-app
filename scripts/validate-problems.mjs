@@ -1,4 +1,4 @@
-import { templates, validateProblemBank } from '../js/data/problems.js';
+import { templates, validateProblemBank } from '../js/content/index.js';
 
 const iterations = 2000;
 const errors = validateProblemBank(iterations);

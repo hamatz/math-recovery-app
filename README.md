@@ -1,6 +1,16 @@
 # Math Steps
 
-## v3.7.1 — Input Widget Foundation
+## Contributor Guide — v4.0.1
+
+コントリビュータ向けの入口を整備しました。変更を始める前に `CONTRIBUTING.md` を参照してください。実作業のチェックリストは `docs/contributor-handbook.md`、脆弱性報告は `SECURITY.md` にまとめています。
+
+```bash
+npm test
+```
+
+で、Foundation、Problem Runtime、Input Reachability、座標・図形入力、問題整合性の検査をまとめて実行できます。GitHub向けのIssue FormとPull Request Templateも同梱しています。
+
+## v4.0 — Math Learning Platform Foundation
 
 入力不能問題を最優先で解消するため、Math KeyboardをInput Widget基盤へ移行しました。座標はx成分とy成分を独立して編集し、`(-3,-4)` のように両方が負の座標も入力できます。
 
@@ -79,14 +89,21 @@ python3 -m http.server 8000
 
 ```text
 index.html
-css/app.css
-js/app.js
-js/engine.js
-js/storage.js
-js/data/problems.js
+css/
+js/
+├── app.js
+├── platform/
+├── input-widgets/
+├── generators/
+├── evaluators/
+├── renderers/
+├── content/
+└── data/
+docs/
+scripts/
 ```
 
-教材追加は主に `js/data/problems.js` で行います。
+アプリケーションから教材へは `js/content/index.js` を通してアクセスします。既存問題バンクは互換性のため `js/data/problems.js` に残っています。新しいPackやPluginを追加するときは `CONTRIBUTING.md` を参照してください。
 
 ## 教材整合性チェック
 
@@ -340,6 +357,46 @@ node scripts/validate-problems.mjs
 AIとの対話結果を構造化JSONとして取り込み、習熟度を直接書き換えずに復習候補へ反映します。詳細は `AI_FEEDBACK_LOOP.md` を参照してください。
 
 
-## v3.7.1 座標入力の修正
+## v3.8.1 座標入力の修正
 
 座標専用キーボードで、負数を直感的に入力できるよう `±` ではなく明示的な `−` キーを表示します。`− → 3 → , → − → 4` で `(-3,-4)` を入力できます。
+
+
+## v3.8 Plugin Foundation
+
+- 共通PluginRegistryを追加
+- Input ProfileからWidgetを自動解決
+- 重複登録とAPI不足を起動時に検出
+- Platform ManifestとPlugin API versionを導入
+- `#/developer` でWidget登録・profile被覆を確認
+- `scripts/test-plugin-foundation.mjs` を追加
+
+
+## v3.10 Foundation
+
+- Problem Contract v1
+- 単一のProblem Runtime
+- Content Pack Manifest
+- Developer Modeで契約監査を表示
+
+
+## v3.10 Plugin Runtime Foundation
+
+- Evaluator Registry と Renderer Registry を追加
+- 学習画面の採点を Evaluator Registry 経由へ統一
+- Problem Runtime が Widget / Evaluator / Renderer を解決
+- Developer Mode にランダム問題プレビューを追加
+- 正答自己判定、Input Profile、利用Pluginを一画面で確認可能
+
+## v4.0 Foundation
+
+v4.0では教材追加よりも長寿命な実行基盤を優先した。
+
+- Content Packを独立ES module化
+- Content Catalogをアプリ唯一の教材入口に統一
+- Generator Registryを追加
+- Problem RuntimeでWidget / Generator / Evaluator / Rendererを一括解決
+- Developer ModeでPack別テンプレート数と全Registryを確認
+- 既存171テンプレートは互換adapterで無変更運用
+
+詳細は `docs/architecture.md`、`docs/content-pack-contract.md`、`docs/generator-registry.md` を参照。
