@@ -1,3 +1,4 @@
+import { inferAnswerSchema, profileForAnswerSchema } from './platform/answer-schema.js';
 export const INPUT_PROFILES = {
   integer: {
     label: '整数を入力', columns: 4,
@@ -14,6 +15,10 @@ export const INPUT_PROFILES = {
   coordinate: {
     label: '座標を入力', columns: 4,
     rows: [['7','8','9','backspace'],['4','5','6','minus'],['1','2','3','comma'],['0','decimal','clear','done']]
+  },
+  ordering: {
+    label: '順序を入力', columns: 5,
+    rows: [['1','2','3','4','5'],['6','7','8','9','comma'],['backspace','clear','done']]
   },
   ratio: {
     label: '比を入力', columns: 4,
@@ -68,6 +73,8 @@ export function inferInputSpec(problemOrAnswer = '') {
   const rawAnswer = String(problem.answer ?? '');
   const answer = rawAnswer.toLowerCase().replace(/²/g, '^2').replace(/[≤≦]/g, '<=').replace(/[≥≧]/g, '>=');
   const declared = problem.inputProfile || problem.answerType;
+  const answerSchema = inferAnswerSchema(problem);
+  const schemaProfile = profileForAnswerSchema(answerSchema);
   const variables = unique(problem.allowedVariables || (answer.match(/[a-z]/g) || []).filter(v => ['x','y','a','b','m','n'].includes(v)));
 
   const geometryText = `${rawAnswer} ${String(problem.prompt || '').replace(/<[^>]*>/g, ' ')}`;
@@ -83,7 +90,8 @@ export function inferInputSpec(problemOrAnswer = '') {
   const isTriangleAnswer = !isChoice && /^(?:△)?[A-Z]{3}(?:[≡∽](?:△)?[A-Z]{3})?$/.test(rawAnswer.trim());
   const isGeometryRelation = !isChoice && /(?:[A-Z]{2}|∠[A-Z]{3}|△[A-Z]{3})(?:=|∥|⊥|≡|∽)(?:[A-Z]{2}|∠[A-Z]{3}|△[A-Z]{3})/.test(rawAnswer.trim());
 
-  let profile = declared;
+  // Answer Schema is authoritative for structured answers. This repairs stale or too-narrow inputProfile declarations.
+  let profile = ['ordering','relation','coordinate','angle','triangle','segment'].includes(answerSchema.type) ? schemaProfile : declared;
   if (!profile) {
     if (isGeometryRelation || hasGeometrySymbol) profile = /△|≡|∽/.test(rawAnswer) ? 'geometry-triangle' : 'geometry-relation';
     else if (isTriangleAnswer) profile = 'geometry-triangle';
@@ -102,7 +110,8 @@ export function inferInputSpec(problemOrAnswer = '') {
     profile: INPUT_PROFILES[profile] ? profile : 'expression',
     variables: variables.length ? variables : (['linear-expression','quadratic-expression','function','inequality','expression'].includes(profile) ? ['x'] : []),
     geometryLabels: geometryLabels.length ? geometryLabels : ['A','B','C','D','E','F'],
-    extraKeys: unique(problem.extraKeys || [])
+    extraKeys: unique(problem.extraKeys || []),
+    answerSchema
   };
 }
 

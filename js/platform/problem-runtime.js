@@ -1,5 +1,5 @@
 import { inferInputSpec } from '../math-input-profiles.js';
-import { getInputWidgetForProfile } from '../input-widgets/registry.js';
+import { getInputWidgetForProfile, validateAnswerWidgetCapability } from '../input-widgets/registry.js';
 import '../input-widgets/keyboard.js';
 import '../input-widgets/coordinate.js';
 import { resolveEvaluator } from '../evaluators/registry.js';
@@ -44,6 +44,8 @@ export function generateProblem(template) {
 
   const inputSpec = inferInputSpec(problem);
   const widget = getInputWidgetForProfile(inputSpec.profile);
+  const capabilityErrors = validateAnswerWidgetCapability(widget, inputSpec.answerSchema);
+  if (capabilityErrors.length) throw new Error(`Generated problem ${template.id}: ${capabilityErrors.join(', ')}`);
   const runtimeCandidate = { ...problem, templateId: template.id, skillId: template.skillId };
   const evaluator = resolveEvaluator(runtimeCandidate);
   const renderer = resolveRenderer(runtimeCandidate);
@@ -52,6 +54,7 @@ export function generateProblem(template) {
     contractVersion: PROBLEM_CONTRACT_VERSION,
     templateId: template.id,
     skillId: template.skillId,
+    answerSchema: Object.freeze(structuredClone(inputSpec.answerSchema)),
     inputSpec: Object.freeze({
       ...inputSpec,
       variables: [...inputSpec.variables],
