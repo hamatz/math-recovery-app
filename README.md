@@ -400,3 +400,7 @@ v4.0では教材追加よりも長寿命な実行基盤を優先した。
 - 既存171テンプレートは互換adapterで無変更運用
 
 詳細は `docs/architecture.md`、`docs/content-pack-contract.md`、`docs/generator-registry.md` を参照。
+
+## v4.2 Answer Schema
+
+Structured answers are now checked through an Answer Schema layer. Ordering, coordinates, and geometry relations are resolved from the required answer structure rather than relying only on `inputProfile`. Run `npm test` to include the Answer Capability audit.

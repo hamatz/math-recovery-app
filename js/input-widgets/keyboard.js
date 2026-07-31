@@ -8,7 +8,9 @@ function append(current, token) {
 registerInputWidget({
   id: 'keyboard',
   label: '標準数式入力',
-  profiles: ['integer','decimal','fraction','ratio','linear-expression','quadratic-expression','function','inequality','geometry-segment','geometry-angle','geometry-triangle','geometry-relation','geometry-measurement','expression'],
+  supports: ['integer','decimal','fraction','ratio','expression','segment','angle','triangle','relation','ordering'],
+  limits: { orderingSlots: 9 },
+  profiles: ['integer','decimal','fraction','ordering','ratio','linear-expression','quadratic-expression','function','inequality','geometry-segment','geometry-angle','geometry-triangle','geometry-relation','geometry-measurement','expression'],
   apply({ key, current, token }) {
     if (key === 'backspace') return current.slice(0, -1);
     if (key === 'clear') return '';

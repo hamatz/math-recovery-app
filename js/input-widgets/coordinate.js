@@ -27,6 +27,8 @@ function appendNumber(value, token) {
 registerInputWidget({
   id: 'coordinate',
   label: '座標入力',
+  supports: ['coordinate'],
+  limits: { coordinateDimensions: 2 },
   profiles: ['coordinate'],
   apply({ key, current, token }) {
     const parts = partsOf(current);
